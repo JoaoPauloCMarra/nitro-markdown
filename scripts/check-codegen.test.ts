@@ -97,7 +97,10 @@ describe("codegen check process guard", () => {
         // provides a child that really dies from the signal.
         command: "/bin/sh",
         args: ["-c", "kill -SEGV $$"],
-        timeoutMs: 1000,
+        // A Linux runner can take more than a second to report the death of a
+        // child that dumps core. A short timeout then ends the run first, and
+        // the result is a timeout, not a crash.
+        timeoutMs: 10_000,
         killGraceMs: 20,
         stdout: "ignore",
         stderr: "ignore",
