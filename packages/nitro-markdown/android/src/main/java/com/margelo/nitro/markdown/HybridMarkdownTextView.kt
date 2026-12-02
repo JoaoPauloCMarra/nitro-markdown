@@ -51,6 +51,7 @@ private constructor(private val label: TextView, override val nativeState: ViewS
     set(value) { field = value; updateAccessibility() }
 
   override var onLinkPress: Callback<(index: Double) -> Unit>? = null
+    set(value) { field = value; needsTextUpdate = true }
 
   override fun afterUpdate() {
     nativeState.afterUpdate()
@@ -103,6 +104,11 @@ private constructor(private val label: TextView, override val nativeState: ViewS
       )
     }
     label.text = builder
+    // A movement method makes the TextView clickable, so it would take taps from
+    // parent views. Set it only when a link can handle them, as iOS does.
+    label.movementMethod =
+      if (onLinkPress != null && runs.any { it.link >= 0 }) LinkMovementMethod.getInstance() else null
+    label.isFocusable = false
     updateAccessibility()
     needsTextUpdate = false
     nativeState.layoutNode.markDirty()
@@ -118,9 +124,7 @@ private constructor(private val label: TextView, override val nativeState: ViewS
       label.setTextColor(Color.BLACK)
       label.includeFontPadding = false
       label.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
-      label.movementMethod = LinkMovementMethod.getInstance()
       label.highlightColor = Color.TRANSPARENT
-      label.isFocusable = false
       val state = ViewState(label, measureText(label))
       return HybridMarkdownTextView(label, state)
     }

@@ -45,7 +45,12 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   var lineHeight: Double = 0 { didSet { needsTextUpdate = true } }
   var textAlign: MarkdownTextAlign = .left { didSet { needsTextUpdate = true } }
   var accessibilityText: String = "" { didSet { updateAccessibility() } }
-  var onLinkPress: (any Callback<(Double), Void>)? { didSet { tap.isEnabled = onLinkPress != nil } }
+  var onLinkPress: (any Callback<(Double), Void>)? {
+    didSet {
+      tap.isEnabled = onLinkPress != nil
+      updateAccessibility()
+    }
+  }
 
   override init() throws {
     let textView = UITextView(usingTextLayoutManager: false)
@@ -151,7 +156,7 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       .paragraphStyle: paragraph,
     ]
     if lineHeight.isFinite, lineHeight > font.lineHeight {
-      // Center the glyphs in the fixed line box, as CSS line-height does.
+      // TextKit puts the extra line height above the glyphs; raise them toward the middle.
       attributes[.baselineOffset] = (lineHeight - font.lineHeight) / 4
     }
     if run.strikethrough { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }

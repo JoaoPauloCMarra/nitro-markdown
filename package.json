@@ -16,7 +16,7 @@
     "test:cpp:tsan": "bun run --cwd packages/nitro-markdown test:cpp:tsan",
     "test:cpp:perf": "bun run --cwd packages/nitro-markdown test:cpp:perf",
     "test:cpp:coverage": "bun run --cwd packages/nitro-markdown test:cpp:coverage",
-    "test:scripts": "bun test scripts",
+    "test:scripts": "bun test ./scripts/*.test.ts && node --test scripts/process-runner.node.test.mjs && node scripts/package-doc-lifecycle.test.js",
     "check": "bun run lint && bun run typecheck && bun run test && bun run test:scripts && bun run test:cpp",
     "check:ci": "bun run codegen:check && bun run check && bun run audit:package",
     "audit:package": "bun scripts/publish.js --dry-run --skip-preflight --skip-checks --skip-docs --yes",

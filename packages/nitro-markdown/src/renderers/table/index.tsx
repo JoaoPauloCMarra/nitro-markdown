@@ -63,7 +63,7 @@ export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
   const { theme, styles, tableOptions } = useMarkdownContext();
   const minWidth = tableOptions?.minColumnWidth ?? DEFAULT_MIN_COLUMN_WIDTH;
   const { headers, rows, alignments } = useMemo(() => extractTableData(node), [node]);
-  const columnCount = Math.max(headers.length, ...rows.map((row) => row.length));
+  const columnCount = rows.reduce((count, row) => Math.max(count, row.length), headers.length);
   const weights = useMemo(
     () => estimateColumnWidths(headers, rows, columnCount, minWidth),
     [headers, rows, columnCount, minWidth],

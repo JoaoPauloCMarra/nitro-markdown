@@ -77,7 +77,14 @@ describe('Markdown', () => {
       // Scroll content is not limited to the window height.
       <ScrollView>
         <ScrollViewContent ref={ref as never} layout={{ width: 360 }}>
-          <Markdown options={{ gfm: true, math: true }} highlightCode onParseComplete={onParseComplete}>
+          {/* No remote images: a fetch still pending when the harness reloads the
+              bundle aborts the NitroUI runtime on Android. */}
+          <Markdown
+            options={{ gfm: true, math: true }}
+            highlightCode
+            imageOptions={{ allowedHosts: [] }}
+            onParseComplete={onParseComplete}
+          >
             {COMPLEX_MARKDOWN}
           </Markdown>
         </ScrollViewContent>
