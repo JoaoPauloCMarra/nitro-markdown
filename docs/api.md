@@ -59,7 +59,7 @@ Parses a Markdown string and renders it.
 | `alertTitles` | `Partial<Record<AlertKind, string>>` | English titles | Titles of GitHub alerts. `AlertKind` is `"note"`, `"tip"`, `"important"`, `"warning"` or `"caution"`. |
 | `virtualize` | `boolean \| "auto"` | `false` | Render the top-level blocks in a native `List` that fills its parent. |
 | `virtualizationMinBlocks` | `number` | `40` | With `virtualize="auto"`: the number of top-level blocks from which the `List` is used. |
-| `virtualization` | `MarkdownVirtualizationOptions` | none | `estimatedItemSize`, `contentPadding`, `showsVerticalScrollIndicator` of the `List`. |
+| `virtualization` | `MarkdownVirtualizationOptions` | none | `estimatedItemSize`, `contentPadding`, `showsVerticalScrollIndicator` of the `List`. `followEnd: true` keeps the end of the document in view while it grows, until the user drags the list. |
 | `onParsingInProgress` | `() => void` | none | Deprecated. Use `onParseComplete`. |
 
 The order of the pipeline is: `beforeParse` plugins (highest `priority` first), parse or `sourceAst`, `afterParse` plugins, `astTransform`, render. An error in one step calls `onError` and does not stop the others.

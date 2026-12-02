@@ -46,6 +46,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - iOS: a tap within 10 points of a link counts as a tap on it, so a short link such as a footnote number can be pressed.
 - Android: raised and lowered text in a text view with the natural line height is not clipped.
 
+- `virtualization.followEnd`: a virtualized document keeps its end in view while it grows, as a chat does, until the user drags the list.
 - The package holds its guides: `docs/` (API reference, Markdown support, theming, streaming, headless) and `llms.txt`, an index for AI assistants.
 
 ### Changed
