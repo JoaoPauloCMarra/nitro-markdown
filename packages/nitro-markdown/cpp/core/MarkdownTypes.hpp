@@ -72,7 +72,14 @@ enum class NodeType {
     MathInline,
     MathBlock,
     HtmlBlock,
-    HtmlInline
+    HtmlInline,
+    Highlight,
+    Insert,
+    Superscript,
+    Subscript,
+    FootnoteReference,
+    FootnoteSection,
+    FootnoteDefinition
 };
 
 inline std::string_view nodeTypeToStringView(NodeType type) {
@@ -104,6 +111,13 @@ inline std::string_view nodeTypeToStringView(NodeType type) {
         case NodeType::MathBlock: return "math_block";
         case NodeType::HtmlBlock: return "html_block";
         case NodeType::HtmlInline: return "html_inline";
+        case NodeType::Highlight: return "highlight";
+        case NodeType::Insert: return "insert";
+        case NodeType::Superscript: return "superscript";
+        case NodeType::Subscript: return "subscript";
+        case NodeType::FootnoteReference: return "footnote_reference";
+        case NodeType::FootnoteSection: return "footnote_section";
+        case NodeType::FootnoteDefinition: return "footnote_definition";
     }
     return "unknown";
 }
@@ -164,6 +178,12 @@ struct ParserOptions {
     bool html = false;
     // Also read `\( … \)` as inline math and `\[ … \]` as display math. Needs `math`.
     bool latexDelimiters = false;
+    // Extensions that are not GFM. Each one is off unless asked for.
+    bool footnotes = false;   // `[^1]` and `[^1]: text`
+    bool highlight = false;   // `==text==`
+    bool insert = false;      // `++text++`
+    bool superscript = false; // `^text^`
+    bool subscript = false;   // `~text~`, which GFM reads as strikethrough
     bool sourceOffsets = true;
     size_t maxInputLength = 0; // bytes; 0 = default hard cap
 };

@@ -23,12 +23,17 @@ namespace margelo::nitro::Markdown {
     std::optional<bool> math     SWIFT_PRIVATE;
     std::optional<bool> html     SWIFT_PRIVATE;
     std::optional<bool> latexDelimiters     SWIFT_PRIVATE;
+    std::optional<bool> footnotes     SWIFT_PRIVATE;
+    std::optional<bool> highlight     SWIFT_PRIVATE;
+    std::optional<bool> insert     SWIFT_PRIVATE;
+    std::optional<bool> superscript     SWIFT_PRIVATE;
+    std::optional<bool> subscript     SWIFT_PRIVATE;
     std::optional<bool> sourceOffsets     SWIFT_PRIVATE;
     std::optional<double> maxInputLength     SWIFT_PRIVATE;
     std::optional<bool> freezeAst     SWIFT_PRIVATE;
 
   public:
-    explicit ParserOptions(std::optional<bool> gfm, std::optional<bool> math, std::optional<bool> html, std::optional<bool> latexDelimiters, std::optional<bool> sourceOffsets, std::optional<double> maxInputLength, std::optional<bool> freezeAst): gfm(std::move(gfm)), math(std::move(math)), html(std::move(html)), latexDelimiters(std::move(latexDelimiters)), sourceOffsets(std::move(sourceOffsets)), maxInputLength(std::move(maxInputLength)), freezeAst(std::move(freezeAst)) {}
+    explicit ParserOptions(std::optional<bool> gfm, std::optional<bool> math, std::optional<bool> html, std::optional<bool> latexDelimiters, std::optional<bool> footnotes, std::optional<bool> highlight, std::optional<bool> insert, std::optional<bool> superscript, std::optional<bool> subscript, std::optional<bool> sourceOffsets, std::optional<double> maxInputLength, std::optional<bool> freezeAst): gfm(std::move(gfm)), math(std::move(math)), html(std::move(html)), latexDelimiters(std::move(latexDelimiters)), footnotes(std::move(footnotes)), highlight(std::move(highlight)), insert(std::move(insert)), superscript(std::move(superscript)), subscript(std::move(subscript)), sourceOffsets(std::move(sourceOffsets)), maxInputLength(std::move(maxInputLength)), freezeAst(std::move(freezeAst)) {}
 
   public:
     friend bool operator==(const ParserOptions& lhs, const ParserOptions& rhs) = default;

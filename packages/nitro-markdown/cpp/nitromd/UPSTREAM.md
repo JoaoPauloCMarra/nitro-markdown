@@ -50,12 +50,16 @@ The fork is deliberately minimal so upstream fixes stay easy to re-apply:
 8. **Math sentinel** — A `$` with the byte `0x01` on its outer side only opens
    or only closes a math span, next to any character. The C++ wrapper writes
    that byte when it rewrites `\(` and `\)` (`cpp/core/MathDelimiters`).
-9. **Entity table** — `nitromd_entity.c` / `nitromd_entity.h` are upstream
+9. **Scripts hold no whitespace** — With the superscript or subscript flag, `^` or
+   a single `~` is a delimiter only when its partner is on the same line with
+   text and no whitespace between them (`md_script_has_partner`), as in
+   Pandoc. Upstream reads `mc^2 and 2^10` as a superscript.
+10. **Entity table** — `nitromd_entity.c` / `nitromd_entity.h` are upstream
    `src/entity.c` / `src/entity.h` from the same release, with the lookup
    renamed to `nitromd_entity_lookup`. `cpp/core/Entities` uses it to decode
    entities, which upstream leaves to its HTML renderer.
 
-Changes 6 to 8 carry a `NitroMarkdown:` comment in the source. Everything else is stock md4c. When resolving the 0.6.0 sync, the table-row code uses the upstream cell-offset logic with the
+Changes 6 to 9 carry a `NitroMarkdown:` comment in the source. Everything else is stock md4c. When resolving the 0.6.0 sync, the table-row code uses the upstream cell-offset logic with the
 source-offset arguments added, and the reference-definition thematic break fix records the break's source range. The C++ wrapper lives in
 `../core/NitroMD4CParser.{hpp,cpp}` and is the only intended entry point.
 

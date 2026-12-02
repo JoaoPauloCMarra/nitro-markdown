@@ -38,6 +38,13 @@ const NODE_TYPES: ReadonlySet<MarkdownNodeType> = new Set([
   "math_block",
   "html_block",
   "html_inline",
+  "highlight",
+  "insert",
+  "superscript",
+  "subscript",
+  "footnote_reference",
+  "footnote_section",
+  "footnote_definition",
 ]);
 
 const NODE_KEYS: ReadonlySet<string> = new Set([

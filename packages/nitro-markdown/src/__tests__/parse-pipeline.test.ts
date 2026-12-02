@@ -446,19 +446,24 @@ describe("parse pipeline utilities", () => {
         maxInputLength: 42,
         freezeAst: true,
       }),
-    ).toBe("gfm:1|math:0|html:1|latexDelimiters:1|sourceOffsets:0|maxInputLength:42|freezeAst:1");
+    ).toBe("gfm:1|math:0|html:1|latexDelimiters:1|footnotes:default|highlight:default|insert:default|superscript:default|subscript:default|sourceOffsets:0|maxInputLength:42|freezeAst:1");
     expect(getParserOptionsKey({ freezeAst: false })).toContain("freezeAst:0");
   });
 
   it("covers every parser option and drops unknown keys", () => {
     expect([...PARSER_OPTION_KEYS].sort()).toEqual([
+      "footnotes",
       "freezeAst",
       "gfm",
+      "highlight",
       "html",
+      "insert",
       "latexDelimiters",
       "math",
       "maxInputLength",
       "sourceOffsets",
+      "subscript",
+      "superscript",
     ]);
     expect(
       normalizeParserOptions({ gfm: true, futureFlag: true } as ParserOptions),

@@ -19,6 +19,11 @@ namespace margelo::nitro {
       JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "math"))),
       JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "html"))),
       JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "latexDelimiters"))),
+      JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "footnotes"))),
+      JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "highlight"))),
+      JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "insert"))),
+      JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "superscript"))),
+      JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "subscript"))),
       JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sourceOffsets"))),
       JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxInputLength"))),
       JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "freezeAst")))
@@ -31,6 +36,11 @@ namespace margelo::nitro {
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "math"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.math));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "html"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.html));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "latexDelimiters"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.latexDelimiters));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "footnotes"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.footnotes));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "highlight"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.highlight));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "insert"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.insert));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "superscript"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.superscript));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "subscript"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.subscript));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "sourceOffsets"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.sourceOffsets));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxInputLength"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.maxInputLength));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "freezeAst"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.freezeAst));
@@ -49,6 +59,11 @@ namespace margelo::nitro {
     if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "math")))) return false;
     if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "html")))) return false;
     if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "latexDelimiters")))) return false;
+    if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "footnotes")))) return false;
+    if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "highlight")))) return false;
+    if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "insert")))) return false;
+    if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "superscript")))) return false;
+    if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "subscript")))) return false;
     if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sourceOffsets")))) return false;
     if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxInputLength")))) return false;
     if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "freezeAst")))) return false;

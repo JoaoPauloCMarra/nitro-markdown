@@ -42,7 +42,10 @@
 
 - `cpp/core/NitroMD4CParser.cpp` is the only caller of the parser engine. It decodes entities (`cpp/core/Entities`, table in `cpp/nitromd/nitromd_entity.c`) and unescapes `\|` in code spans inside table cells.
 - `options.latexDelimiters`: `cpp/core/MathDelimiters` rewrites matched `\( … \)` to `0x01 $ … $ 0x01` and `\[ … \]` to `$$ … $$` in a copy of the input before the parse. Each delimiter keeps its two bytes, so source offsets stay valid. The text callbacks undo the rewrite for code, TeX, HTML and for delimiters the engine did not read as math (`appendInputText`). Do not change the length of the input in a pre-pass.
-- The engine fork has local changes for GFM tables after a paragraph, autolink ends and the math sentinel. `cpp/nitromd/UPSTREAM.md` lists them; re-apply them on a sync.
+- Without `options.html` the wrapper turns a `<br>` in text into a `line_break` node (`appendTextWithBreakTags`). With it, the tag is an `html_inline` node that `flattenInline` draws as a line break.
+- `footnotes`, `highlight`, `insert`, `superscript` and `subscript` are engine flags, off by default. A `footnote_reference` is a leaf with the label in `content` and the number in `start`; a `footnote_definition` has the number in `start` and the label in `title`.
+- Inline HTML tags that style text (`INLINE_TAGS` in `src/render/text-runs.ts`) are applied at the text leaves from a stack in the flatten context, so a nested span does not apply a tag twice.
+- The engine fork has local changes for GFM tables after a paragraph, autolink ends, the math sentinel and scripts without whitespace. `cpp/nitromd/UPSTREAM.md` lists them; re-apply them on a sync.
 - `cpp/core/StreamFilter.cpp` finds the head row of a table inside a paragraph (`tableStart`), so a stream shows a table that follows prose row by row.
 - Parser behavior is tested with the real engine in `bun run test:cpp` (`src/__fixtures__/conformance-corpus.json`) and on devices (`apps/example/__tests__/edge-cases.harness.tsx`). `bun test` uses a mock parser: it cannot prove parser behavior.
 
@@ -61,7 +64,7 @@
 - Images: an `image` node is a block. `renderChildren` in `src/node-renderer.tsx` puts images next to each other, and links that hold only images, in one wrapping row (`MediaRow`); `MediaContext` gives an image its link. In a text block (a heading, a table cell, a link with text) `flattenInline` draws an image as its alt text. An image draws at its pixel size as points with `maxWidth: "100%"`.
 - Text direction: `TextBlockView` sets `textAlign` to `"right"` when the first letter of the block is Hebrew or Arabic (`isRtlText`). `"left"` and `"right"` are edges of the view on both platforms: Android uses `Gravity.LEFT` and `Gravity.RIGHT`, because `START` and `END` follow the direction of each paragraph.
 - Lists: `ListLevelContext` and `ListMarkerColumnContext` are contexts of numbers, so an unchanged value re-renders no item. Past `MAX_LIST_INDENT_LEVELS` a nested list has a negative left margin of its parent's marker column. Do not replace them with one object context.
-- `src/render/block-model.ts` holds the pure rules of the block renderers (image links, GitHub alerts, marker width, loose items, HTML comments). Keep new rules there, with unit tests.
+- `src/render/block-model.ts` holds the pure rules of the block renderers (image links, GitHub alerts, marker width, loose items, HTML comments, definition lists, heading ids). Keep new rules there, with unit tests.
 - Pipeline order for `Markdown`: `beforeParse` plugins (by `priority`, descending) -> parse or `sourceAst` -> `afterParse` plugins -> `astTransform` -> render. `onError` receives `(error, phase, pluginName?)` and does not abort the pipeline.
 
 ## Streaming

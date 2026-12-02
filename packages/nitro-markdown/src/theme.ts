@@ -60,6 +60,8 @@ export type MarkdownTheme = {
       type?: string;
       default?: string;
     };
+    /** The background of `==highlight==` and `<mark>` text. */
+    highlight?: string;
     /** The accent of each GitHub alert kind (`> [!NOTE]`). An unset kind uses the default palette. */
     alerts?: {
       note?: string;
@@ -131,6 +133,7 @@ export const defaultMarkdownTheme: MarkdownTheme = {
       punctuation: "#334155",
       type: "#854d0e",
     },
+    highlight: "#fef08a",
     alerts: {
       note: "#0969da",
       tip: "#1a7f37",
@@ -204,6 +207,7 @@ export const darkMarkdownTheme: MarkdownTheme = {
       punctuation: "#89ddff",
       type: "#ffcb6b",
     },
+    highlight: "#713f12",
     alerts: {
       note: "#4493f8",
       tip: "#3fb950",
@@ -230,7 +234,12 @@ type InlineNodeType =
   | "link"
   | "code_inline"
   | "html_inline"
-  | "math_inline";
+  | "math_inline"
+  | "highlight"
+  | "insert"
+  | "superscript"
+  | "subscript"
+  | "footnote_reference";
 type BlockNodeType =
   | "document"
   | "heading"
@@ -245,7 +254,9 @@ type BlockNodeType =
   | "table"
   | "table_cell"
   | "math_block"
-  | "html_block";
+  | "html_block"
+  | "footnote_section"
+  | "footnote_definition";
 
 /**
  * Per-node style overrides. Inline nodes draw inside their paragraph text,

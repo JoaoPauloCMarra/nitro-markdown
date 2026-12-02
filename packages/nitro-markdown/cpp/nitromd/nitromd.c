@@ -3262,6 +3262,25 @@ md_is_autolink(MD_CTX* ctx, OFF beg, OFF max_end, OFF* p_end, int* p_missing_mai
     return false;
 }
 
+/* NitroMarkdown: true when the same script delimiter (^ or ~) is on the line in
+ * the given direction, with text and no whitespace between the two. */
+static int
+md_script_has_partner(MD_CTX* ctx, const MD_LINE* line, OFF off, CHAR ch, int forward)
+{
+    OFF pos = off;
+    OFF n_between = 0;
+
+    while(forward ? (pos + 1 < line->end) : (pos > line->beg)) {
+        pos = forward ? pos + 1 : pos - 1;
+        if(CH(pos) == ch)
+            return (n_between > 0);
+        if(ISUNICODEWHITESPACE(pos)  ||  ISNEWLINE(pos))
+            return false;
+        n_between++;
+    }
+    return false;
+}
+
 static int
 md_collect_marks(MD_CTX* ctx, const MD_LINE* lines, MD_SIZE n_lines, int table_mode)
 {
@@ -3585,10 +3604,12 @@ md_collect_marks(MD_CTX* ctx, const MD_LINE* lines, MD_SIZE n_lines, int table_m
                 if(tmp - off == 1) {
                     unsigned flags = MD_MARK_POTENTIAL_OPENER | MD_MARK_POTENTIAL_CLOSER;
 
-                    /* Cannot open before whitespace; cannot close after whitespace. */
-                    if(off + 1 >= line->end  ||  ISUNICODEWHITESPACE(off + 1))
+                    /* Cannot open before whitespace; cannot close after whitespace.
+                     * NitroMarkdown: the text of a script holds no whitespace, as
+                     * in Pandoc, so "mc^2 and 2^10" has no superscript. */
+                    if(!md_script_has_partner(ctx, line, off, ch, true))
                         flags &= ~MD_MARK_POTENTIAL_OPENER;
-                    if(off == line->beg  ||  ISUNICODEWHITESPACEBEFORE(off))
+                    if(!md_script_has_partner(ctx, line, off, ch, false))
                         flags &= ~MD_MARK_POTENTIAL_CLOSER;
                     if(flags != 0)
                         ADD_MARK(ch, off, off + 1, flags);
@@ -3658,9 +3679,10 @@ md_collect_marks(MD_CTX* ctx, const MD_LINE* lines, MD_SIZE n_lines, int table_m
                      * before whitespace; cannot close after whitespace. */
                     unsigned flags = MD_MARK_POTENTIAL_OPENER | MD_MARK_POTENTIAL_CLOSER;
 
-                    if(off + 1 >= line->end  ||  ISUNICODEWHITESPACE(off + 1))
+                    /* NitroMarkdown: no whitespace inside, as for superscript. */
+                    if(!md_script_has_partner(ctx, line, off, ch, true))
                         flags &= ~MD_MARK_POTENTIAL_OPENER;
-                    if(off == line->beg  ||  ISUNICODEWHITESPACEBEFORE(off))
+                    if(!md_script_has_partner(ctx, line, off, ch, false))
                         flags &= ~MD_MARK_POTENTIAL_CLOSER;
                     if(flags != 0)
                         ADD_MARK(ch, off, off + 1, flags);
@@ -6248,6 +6270,18 @@ md_can_table_interrupt_paragraph(MD_CTX* ctx, unsigned col_count)
     lines = (const MD_LINE*) (ctx->current_block + 1);
     off = lines[ctx->current_block->n_lines - 1].beg;
     end = lines[ctx->current_block->n_lines - 1].end;
+
+    /* The title of a link reference definition may be on its own line. Such a
+     * line is not a table head, also when it holds a pipe. */
+    if(CH(lines[0].beg) == _T('[')  &&  off < end  &&  ISANYOF3(off, _T('"'), _T('\''), _T('('))) {
+        OFF pos;
+
+        /* Only when the first line has the "]:" of a definition. */
+        for(pos = lines[0].beg; pos + 1 < lines[0].end; pos++) {
+            if(CH(pos) == _T(']')  &&  CH(pos+1) == _T(':'))
+                return false;
+        }
+    }
 
     while(end > off  &&  ISWHITESPACE(end-1))
         end--;

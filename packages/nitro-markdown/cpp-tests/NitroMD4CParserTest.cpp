@@ -285,8 +285,15 @@ public:
         options.gfm = std::string(json).find("\"gfm\":false") == std::string::npos;
         options.math = std::string(json).find("\"math\":false") == std::string::npos;
         options.html = std::string(json).find("\"html\":true") != std::string::npos;
-        options.latexDelimiters =
-            std::string(json).find("\"latexDelimiters\":true") != std::string::npos;
+        const auto enabled = [json](const char* key) {
+            return std::string(json).find(std::string("\"") + key + "\":true") != std::string::npos;
+        };
+        options.latexDelimiters = enabled("latexDelimiters");
+        options.footnotes = enabled("footnotes");
+        options.highlight = enabled("highlight");
+        options.insert = enabled("insert");
+        options.superscript = enabled("superscript");
+        options.subscript = enabled("subscript");
         return options;
     }
 
@@ -6689,9 +6696,9 @@ private:
             MD_FLAG_FOOTNOTES
         );
         TestRunner::assertEqual(
-            "document{children=[paragraph{children=[text{content=x}]},paragraph{children=[text{content=after}]},paragraph{children=[text{content=note}]}]}",
+            "document{children=[paragraph{children=[text{content=x},footnote_reference{content=1,start=1}]},paragraph{children=[text{content=after}]},footnote_section{children=[footnote_definition{title=1,start=1,children=[text{content=note}]}]}]}",
             canonicalizeNode(footnote),
-            "Unmapped nodes: a footnote definition gets its own paragraph"
+            "Footnotes: a reference is a leaf and the definitions come in a section at the end"
         );
     }
 

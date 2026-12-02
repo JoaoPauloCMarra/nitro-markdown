@@ -39,7 +39,8 @@ InternalParserOptions toInternalParserOptions(const ParserOptions& options);
 /** A ParserOptions with every field unset (the JS `{}`). Generated structs have no default constructor. */
 inline ParserOptions emptyParserOptions() {
     return ParserOptions(
-        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt
     );
 }
 
