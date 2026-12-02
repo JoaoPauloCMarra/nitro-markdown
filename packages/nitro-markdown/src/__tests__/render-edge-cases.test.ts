@@ -170,6 +170,68 @@ describe("extensions", () => {
     expect(runsOf(note)[0]?.fontSize).toBe(14);
   });
 
+  it("opens the note under the text on a press of its reference, and closes it on the next", async () => {
+    const onLinkPress = jest.fn();
+    const renderer = await render(
+      [
+        paragraph(text("Fact"), { type: "footnote_reference", content: "a", start: 1 }),
+        paragraph(text("Next")),
+        {
+          type: "footnote_section",
+          children: [{ type: "footnote_definition", start: 1, title: "a", children: [text("The source.")] }],
+        },
+      ],
+      { onLinkPress },
+    );
+    const press = async () => {
+      await act(async () => {
+        textViews(renderer)[0]?.props.onLinkPress(0);
+      });
+    };
+    await press();
+    expect(onLinkPress).toHaveBeenCalledWith("#footnote-a");
+    expect(allText(renderer)).toEqual(["Fact1", "1.", "The source.", "Next", "1.", "The source."]);
+    await press();
+    expect(allText(renderer)).toEqual(["Fact1", "Next", "1.", "The source."]);
+  });
+
+  it("does not open the note when onLinkPress returns false", async () => {
+    const renderer = await render(
+      [
+        paragraph(text("Fact"), { type: "footnote_reference", content: "a", start: 1 }),
+        {
+          type: "footnote_section",
+          children: [{ type: "footnote_definition", start: 1, title: "a", children: [text("The source.")] }],
+        },
+      ],
+      { onLinkPress: () => false },
+    );
+    await act(async () => {
+      textViews(renderer)[0]?.props.onLinkPress(0);
+    });
+    expect(allText(renderer)).toEqual(["Fact1", "1.", "The source."]);
+  });
+
+  it("takes alert titles in another language", async () => {
+    const renderer = await render(
+      [{ type: "blockquote", children: [paragraph(text("[!NOTE]"), { type: "soft_break" }, text("Corpo."))] }],
+      { alertTitles: { note: "Nota" } },
+    );
+    expect(allText(renderer)).toEqual(["Nota", "Corpo."]);
+  });
+
+  it("indents a list inside a right-to-left item from the right", async () => {
+    const renderer = await render([
+      {
+        type: "list",
+        ordered: false,
+        children: [item(text("عنصر"), { type: "list", ordered: false, children: [item(text("فرعي"))] })],
+      },
+    ]);
+    expect(views(renderer, (layout) => layout.marginRight === 8)).toHaveLength(1);
+    expect(views(renderer, (layout) => layout.marginLeft === 8)).toHaveLength(0);
+  });
+
   it("renders a definition list with a bold term and indented definitions", async () => {
     const list = [paragraph(text("Term"), { type: "soft_break" }, text(": One"), { type: "line_break" }, text(": Two"))];
     // Off by default: chat text can have a line that starts with a colon.
@@ -191,6 +253,26 @@ describe("extensions", () => {
     ]);
     const rows = views(renderer, (layout) => layout.alignItems === "flex-start");
     expect(rows.map((row) => row.props.layout.flexDirection)).toEqual(["row-reverse", "row"]);
+  });
+});
+
+describe("virtualized documents", () => {
+  it("gives the List one row for a details element that spans blocks", async () => {
+    const { createListDataSource } = await import("nitro-ui-renderer");
+    const created = createListDataSource as unknown as { mock: { results: { value: { replaceData: { mock: { calls: unknown[][] } } } }[] } };
+    const before = created.mock.results.length;
+    await render(
+      [
+        { type: "html_block", content: "<details>\n<summary>More</summary>\n" },
+        paragraph(text("Hidden")),
+        { type: "html_block", content: "</details>\n" },
+        paragraph(text("After")),
+      ],
+      { virtualize: true },
+    );
+    const source = created.mock.results[before]?.value;
+    const rows = source?.replaceData.mock.calls.at(-1)?.[0] as { data: MarkdownNode }[];
+    expect(rows.map((row) => row.data.type)).toEqual(["details", "paragraph"]);
   });
 });
 
@@ -217,6 +299,34 @@ describe("HTML", () => {
       paragraph(text("a"), { type: "html_inline", content: "<!-- note -->" }, text("b"), { type: "html_inline", content: "<br>" }, text("c")),
       { type: "html_block", content: "<div>shown</div>\n" },
     ]);
-    expect(allText(renderer)).toEqual(["ab\nc", "<div>shown</div>"]);
+    expect(allText(renderer)).toEqual(["ab\nc", "shown"]);
+  });
+
+  it("draws an HTML block as the nodes it stands for", async () => {
+    const renderer = await render([
+      { type: "html_block", content: "<h3>Title</h3><ul><li>one</li><li>two</li></ul>" },
+      { type: "html_block", content: "<table><tr><th>A</th></tr><tr><td>1</td></tr></table>" },
+      { type: "html_block", content: "<p align=\"center\">Centered</p>" },
+    ]);
+    expect(allText(renderer)).toEqual(["Title", "•", "one", "•", "two", "A", "1", "Centered"]);
+    expect(textViews(renderer)[7]?.props.textAlign).toBe("center");
+  });
+
+  it("shows the content of a details element after a tap on its summary", async () => {
+    const renderer = await render([
+      { type: "html_block", content: "<details>\n<summary>More</summary>\n" },
+      paragraph(text("Hidden")),
+      { type: "html_block", content: "</details>\n" },
+    ]);
+    expect(allText(renderer)).toEqual(["▸", "More"]);
+    const summaryRow = renderer.root.findAll((node) => node.type === ("View" as never) && node.props.gestureRecognizers)[0];
+    await act(async () => {
+      summaryRow?.props.gestureRecognizers[0].onTap();
+    });
+    expect(allText(renderer)).toEqual(["▾", "More", "Hidden"]);
+    await act(async () => {
+      summaryRow?.props.gestureRecognizers[0].onTap();
+    });
+    expect(allText(renderer)).toEqual(["▸", "More"]);
   });
 });

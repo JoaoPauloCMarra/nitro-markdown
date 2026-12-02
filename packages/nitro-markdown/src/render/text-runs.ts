@@ -7,6 +7,7 @@ import type {
   MarkdownTheme,
   NodeStyleOverrides,
 } from "../theme";
+import { parseHtmlTag } from "../utils/html-to-ast";
 import { normalizeInlineMathContent } from "../utils/math-content";
 import { isHtmlComment } from "./block-model";
 import { readTextContent } from "../utils/text-content";
@@ -97,27 +98,27 @@ export const isInlineNode = (node: MarkdownNode): boolean => INLINE_TYPES.has(no
 
 // With `options.html` a `<br>` is an HTML node. Without it the parser gives a line break.
 const BREAK_TAG = /^<br\s*\/?>$/i;
-const HTML_TAG = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:\s[^>]*)?>$/;
 
 /** The inline HTML tags that style the text between them. Other tags show as source. */
 type InlineTag = "bold" | "italic" | "strike" | "underline" | "mark" | "sub" | "sup" | "code";
 
-const INLINE_TAGS: Readonly<Record<string, InlineTag>> = {
-  b: "bold",
-  strong: "bold",
-  i: "italic",
-  em: "italic",
-  s: "strike",
-  del: "strike",
-  strike: "strike",
-  u: "underline",
-  ins: "underline",
-  mark: "mark",
-  sub: "sub",
-  sup: "sup",
-  code: "code",
-  kbd: "code",
-};
+// A Map: tag names come from the document, and a plain object also answers for `constructor`.
+const INLINE_TAGS: ReadonlyMap<string, InlineTag> = new Map([
+  ["b", "bold"],
+  ["strong", "bold"],
+  ["i", "italic"],
+  ["em", "italic"],
+  ["s", "strike"],
+  ["del", "strike"],
+  ["strike", "strike"],
+  ["u", "underline"],
+  ["ins", "underline"],
+  ["mark", "mark"],
+  ["sub", "sub"],
+  ["sup", "sup"],
+  ["code", "code"],
+  ["kbd", "code"],
+]);
 
 // Hebrew, Arabic and their presentation forms.
 const isRtlCode = (code: number): boolean =>
@@ -153,6 +154,10 @@ type FlattenContext = {
   text: string;
   /** The inline HTML tags that are open, outermost first. */
   tags: InlineTag[];
+  /** The link index of the open HTML `<a href>`, or -1. */
+  anchor: number;
+  /** How many `<script>` or `<style>` tags are open: their content does not show. */
+  hidden: number;
 };
 
 const sameAttributes = (a: MarkdownTextRun, b: TextAttributes, link: number): boolean =>
@@ -188,9 +193,17 @@ const pushText = (
   attributes: TextAttributes,
   link: number,
 ): void => {
-  if (text.length === 0) return;
+  if (text.length === 0 || ctx.hidden > 0) return;
   ctx.text += text;
-  const drawn = ctx.tags.length > 0 ? applyInlineTags(ctx, attributes) : attributes;
+  let drawn = ctx.tags.length > 0 ? applyInlineTags(ctx, attributes) : attributes;
+  if (ctx.anchor >= 0 && link < 0) {
+    // Text inside an HTML `<a href>`.
+    link = ctx.anchor;
+    drawn = applyTextStyle(
+      { ...drawn, color: toColor(ctx.theme.colors.link, drawn.color), underline: true },
+      ctx.styles?.link,
+    );
+  }
   const previous = ctx.runs[ctx.runs.length - 1];
   if (previous && previous.math === "none" && sameAttributes(previous, drawn, link)) {
     previous.text += text;
@@ -250,22 +263,41 @@ const applyInlineTags = (ctx: FlattenContext, attributes: TextAttributes): TextA
   return result;
 };
 
+// Tags whose content is not text for a reader.
+const HIDDEN_CONTENT_TAGS: ReadonlySet<string> = new Set(["script", "style"]);
+
 /**
- * Opens or closes an inline HTML tag that styles text. Returns false for a tag
- * that does not: an unknown tag, or a closing tag with nothing to close.
+ * Reads one inline HTML tag, as a browser does: a known tag styles or links the text
+ * that follows, an image shows its alt text, and a tag with no meaning here shows
+ * nothing and keeps its text. Returns false for HTML that is not a tag.
  */
-const readInlineTag = (ctx: FlattenContext, html: string): boolean => {
-  const match = HTML_TAG.exec(html);
-  const tag = match ? INLINE_TAGS[match[2]!.toLowerCase()] : undefined;
-  // `<b />` opens nothing: it has no text to style.
-  if (!match || !tag || html.endsWith("/>")) return false;
-  if (match[1] === "") {
-    ctx.tags.push(tag);
-    return true;
+const readInlineTag = (
+  ctx: FlattenContext,
+  html: string,
+  attributes: TextAttributes,
+  link: number,
+): boolean => {
+  const tag = parseHtmlTag(html);
+  if (!tag) return false;
+  if (HIDDEN_CONTENT_TAGS.has(tag.name)) {
+    ctx.hidden = Math.max(0, ctx.hidden + (tag.closing ? -1 : 1));
+  } else if (tag.name === "img") {
+    if (!tag.closing) pushText(ctx, tag.attributes.alt || tag.attributes.title || "", attributes, link);
+  } else if (tag.name === "a") {
+    // An anchor with no `href` is a name, not a link.
+    if (tag.closing) ctx.anchor = -1;
+    else if (tag.attributes.href !== undefined) ctx.anchor = ctx.links.push(tag.attributes.href) - 1;
+  } else {
+    const style = INLINE_TAGS.get(tag.name);
+    // `<b />` opens nothing: it has no text to style.
+    if (!style || tag.selfClosing) return true;
+    if (!tag.closing) {
+      ctx.tags.push(style);
+    } else {
+      const open = ctx.tags.lastIndexOf(style);
+      if (open >= 0) ctx.tags.splice(open, 1);
+    }
   }
-  const open = ctx.tags.lastIndexOf(tag);
-  if (open < 0) return false;
-  ctx.tags.splice(open, 1);
   return true;
 };
 
@@ -403,7 +435,8 @@ const visit = (
         pushText(ctx, "\n", applyTextStyle(attributes, styles?.text), link);
         return;
       }
-      if (readInlineTag(ctx, node.content ?? "")) return;
+      if (readInlineTag(ctx, node.content ?? "", attributes, link)) return;
+      // HTML that is not a tag, such as a processing instruction, shows as source.
       pushText(
         ctx,
         node.content ?? "",
@@ -439,7 +472,7 @@ export const flattenInline = (
   start = 0,
   end = nodes.length,
 ): TextBlock => {
-  const ctx: FlattenContext = { theme, styles, runs: [], links: [], text: "", tags: [] };
+  const ctx: FlattenContext = { theme, styles, runs: [], links: [], text: "", tags: [], anchor: -1, hidden: 0 };
   for (let index = start; index < end; index += 1) {
     visit(ctx, nodes[index]!, attributes, -1);
   }

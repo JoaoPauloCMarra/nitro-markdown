@@ -63,7 +63,13 @@ export type MarkdownNodeType =
   /** The footnotes that the text refers to, at the end of the document. */
   | "footnote_section"
   /** One footnote: `start` is its number and `title` its label. */
-  | "footnote_definition";
+  | "footnote_definition"
+  /**
+   * An HTML `<details>`, made by the renderer from HTML blocks. Its first child is a
+   * `details_summary`; `checked` is the `open` attribute.
+   */
+  | "details"
+  | "details_summary";
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type TableCellAlign = "left" | "center" | "right";

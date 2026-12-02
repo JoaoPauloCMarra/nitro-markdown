@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import {
+  FOOTNOTE_HREF_PREFIX,
   Markdown,
   MarkdownStream,
   darkMarkdownTheme,
@@ -191,9 +192,10 @@ export function EdgeScreen() {
   const onParseComplete = useCallback((parsed: MarkdownParseCompleteResult) => {
     setResult(`blocks=${parsed.ast.children?.length ?? 0} chars=${parsed.text.length}`)
   }, [])
+  // Links only report here; a footnote reference also opens its note under the text.
   const onLinkPress = useCallback((href: string) => {
     setPressed(href)
-    return false
+    return href.startsWith(FOOTNOTE_HREF_PREFIX)
   }, [])
   return (
     <View layout={{ flex: 1 }}>

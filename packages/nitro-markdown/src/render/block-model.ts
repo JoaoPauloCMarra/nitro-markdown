@@ -1,4 +1,5 @@
 import type { MarkdownNode } from "../headless";
+import { stripHeadingIdText } from "../utils/text-content";
 
 /** Text that only separates images: a space or a line break between two badges. */
 const isSeparator = (node: MarkdownNode): boolean =>
@@ -105,13 +106,12 @@ export const readDefinitionList = (
   return { term, definitions };
 };
 
-const HEADING_ID = /\s*\{#[A-Za-z][\w:.-]*\}\s*$/;
-
 /** The children of a heading without a trailing `{#id}`, which names the heading and is not text. */
 export const stripHeadingId = (children: readonly MarkdownNode[]): readonly MarkdownNode[] => {
   const last = children[children.length - 1];
-  if (last?.type !== "text" || !HEADING_ID.test(last.content ?? "")) return children;
-  const content = (last.content ?? "").replace(HEADING_ID, "");
+  if (last?.type !== "text") return children;
+  const content = stripHeadingIdText(last.content ?? "");
+  if (content === last.content) return children;
   const rest = children.slice(0, -1);
   return content.length > 0 ? [...rest, { ...last, content }] : rest;
 };

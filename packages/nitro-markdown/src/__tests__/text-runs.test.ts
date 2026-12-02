@@ -98,14 +98,16 @@ describe("line break tags", () => {
     expect(flatten([text("one<br>two")]).text).toBe("one<br>two");
   });
 
-  it("turns a <br> html node into a line break and keeps unknown tags as source", () => {
+  it("turns a <br> html node into a line break and shows nothing for a tag with no meaning", () => {
     const block = flatten([
       text("a"),
       { type: "html_inline", content: "<br>" },
       text("b"),
       { type: "html_inline", content: "<span class=\"x\">" },
+      { type: "html_inline", content: "<?php x ?>" },
     ]);
-    expect(block.text).toBe("a\nb<span class=\"x\">");
+    // Only HTML that is not a tag shows as source.
+    expect(block.text).toBe("a\nb<?php x ?>");
     // The break is body text, not muted like a tag shown as source.
     expect(block.runs[0]?.text).toBe("a\nb");
   });
@@ -158,11 +160,47 @@ describe("inline HTML tags", () => {
     expect(flatten([html("<b>"), text("a"), html("</b>"), text("b")]).runs[1]?.fontWeight).toBe(400);
   });
 
-  it("shows a closing tag with nothing to close, and a self-closing tag, as source", () => {
-    expect(flatten([text("a"), html("</sub>")]).text).toBe("a</sub>");
+  it("ignores a closing tag with nothing to close and a self-closing tag", () => {
+    expect(flatten([text("a"), html("</sub>")]).text).toBe("a");
     const block = flatten([html("<b />"), text("plain")]);
-    expect(block.text).toBe("<b />plain");
-    expect(block.runs[1]?.fontWeight).toBe(400);
+    expect(block.text).toBe("plain");
+    expect(block.runs[0]?.fontWeight).toBe(400);
+  });
+
+  it("makes the text of an anchor a link and shows the alt text of an image", () => {
+    const block = flatten([
+      text("See "),
+      html("<a href=\"https://a.b/?x=1&amp;y=2\" target=\"_blank\">"),
+      text("the "),
+      html("<b>"),
+      text("docs"),
+      html("</b>"),
+      html("</a>"),
+      text(" and "),
+      html("<img src=\"i.png\" alt=\"icon\">"),
+      html("<a name=\"top\">"),
+      text(" named"),
+      html("</a>"),
+    ]);
+    expect(block.text).toBe("See the docs and icon named");
+    expect(block.links).toEqual(["https://a.b/?x=1&y=2"]);
+    expect(block.runs.map((run) => [run.text, run.link])).toEqual([
+      ["See ", -1],
+      ["the ", 0],
+      ["docs", 0],
+      [" and icon named", -1],
+    ]);
+    expect(block.runs[1]?.underline).toBe(true);
+  });
+
+  it("reads a tag named like an Object member as a tag with no meaning", () => {
+    const block = flatten([html("<constructor>"), text("x"), html("</constructor>"), html("<toString>"), text("y")]);
+    expect(block.runs).toEqual([expect.objectContaining({ text: "xy", fontWeight: 400, baseline: "normal" })]);
+  });
+
+  it("leaves out the content of a script or a style", () => {
+    const block = flatten([text("a"), html("<script>"), text("alert(1)"), html("</script>"), text("b")]);
+    expect(block.text).toBe("ab");
   });
 
   it("does not shrink nested raised text twice", () => {

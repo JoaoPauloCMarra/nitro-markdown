@@ -154,15 +154,36 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     point.x -= view.insets.left
     point.y -= view.insets.top
     _ = layout.measure(width: view.textWidth)
+    // A finger is wider than a short link such as a footnote number, so a tap
+    // next to a link counts: the point first, then the points around it.
+    for offset in Self.tapOffsets {
+      if let link = link(at: CGPoint(x: point.x + offset.x, y: point.y + offset.y)) {
+        try? onLinkPress.callSync(Double(link))
+        return
+      }
+    }
+  }
+
+  // Nearest first, and mostly along the line: a tap on the line above or below a
+  // link must not open it, so the slop across lines is smaller than a line.
+  private static let tapOffsets: [CGPoint] = [
+    .zero,
+    CGPoint(x: -5, y: 0), CGPoint(x: 5, y: 0),
+    CGPoint(x: 0, y: -5), CGPoint(x: 0, y: 5),
+    CGPoint(x: -10, y: 0), CGPoint(x: 10, y: 0),
+    CGPoint(x: -8, y: -5), CGPoint(x: 8, y: -5),
+    CGPoint(x: -8, y: 5), CGPoint(x: 8, y: 5),
+  ]
+
+  /** The link of the glyph at a point of the text, or nil. */
+  private func link(at point: CGPoint) -> Int? {
     let layoutManager = layout.layoutManager
     let glyph = layoutManager.glyphIndex(for: point, in: layout.container)
     let rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: layout.container)
-    guard rect.contains(point) else { return }
+    guard rect.contains(point) else { return nil }
     let index = layoutManager.characterIndexForGlyph(at: glyph)
-    guard index < layout.storage.length,
-      let link = layout.storage.attribute(.nitroMarkdownLink, at: index, effectiveRange: nil) as? Int
-    else { return }
-    try? onLinkPress.callSync(Double(link))
+    guard index < layout.storage.length else { return nil }
+    return layout.storage.attribute(.nitroMarkdownLink, at: index, effectiveRange: nil) as? Int
   }
 
   func setFrame(frame: Frame) throws {

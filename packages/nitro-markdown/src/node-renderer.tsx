@@ -8,7 +8,6 @@ import {
   type NodeRendererProps,
 } from "./MarkdownContext";
 import {
-  isHtmlComment,
   isLooseItem,
   isMediaNode,
   isMediaSeparator,
@@ -25,13 +24,14 @@ import {
   flattenInline,
   isInlineNode,
   isRtlText,
-  plainTextBlock,
   toColor,
   type TextAttributes,
 } from "./render/text-runs";
 import {
   Blockquote,
   CodeBlock,
+  Details,
+  FootnoteNoteContext,
   HorizontalRule,
   Image,
   ListItem,
@@ -44,6 +44,8 @@ import {
   lineHeightFor,
 } from "./renderers/blocks";
 import { TableRenderer } from "./renderers/table";
+import { groupHtmlDetails } from "./utils/html-details";
+import { htmlToAst } from "./utils/html-to-ast";
 import type { MarkdownNodeStyle } from "./theme";
 
 /** Text attributes inherited from the enclosing blocks (a quote, a table header). */
@@ -113,10 +115,11 @@ type ChildOptions = {
  * text view, and each block child renders on its own.
  */
 const renderChildren = (
-  children: readonly MarkdownNode[] | undefined,
+  source: readonly MarkdownNode[] | undefined,
   options: ChildOptions,
 ): ReactNode[] => {
-  if (!children || children.length === 0) return [];
+  if (!source || source.length === 0) return [];
+  const children = groupHtmlDetails(source);
   const elements: ReactNode[] = [];
   let groupStart = 0;
   const flush = (end: number) => {
@@ -173,6 +176,8 @@ const renderChildren = (
  */
 const ListLevelContext = createContext(-1);
 const ListMarkerColumnContext = createContext(0);
+/** True inside a right-to-left list item. */
+const ListRtlContext = createContext(false);
 
 export const MAX_LIST_INDENT_LEVELS = 5;
 const BULLET_COLUMN = 22;
@@ -221,6 +226,17 @@ const MediaRowComponent: FC<MediaRowProps> = ({ nodes, start, end, depth, inList
 
 const MediaRow = memo(MediaRowComponent);
 
+/** For a document with footnotes: draws the note with a label. Null for a document with none. */
+export const footnoteNoteRenderer = (document: MarkdownNode): ((label: string) => ReactNode) | null => {
+  const section = document.children?.find((child) => child.type === "footnote_section");
+  if (!section?.children?.length) return null;
+  const notes = new Map(section.children.map((note) => [note.title ?? "", note]));
+  return (label) => {
+    const note = notes.get(label);
+    return note ? <NodeRenderer node={note} depth={1} inListItem={false} /> : null;
+  };
+};
+
 const customRendererProps = (node: MarkdownNode) => ({
   ...(node.type === "heading" && { level: (node.level ?? 1) as 1 | 2 | 3 | 4 | 5 | 6 }),
   ...(node.type === "link" && { href: node.href ?? "", ...(node.title ? { title: node.title } : {}) }),
@@ -255,7 +271,11 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
   const media = useContext(MediaContext);
   const outerListLevel = useContext(ListLevelContext);
   const outerMarkerColumn = useContext(ListMarkerColumnContext);
+  const outerItemRtl = useContext(ListRtlContext);
   const alert = useMemo(() => (node.type === "blockquote" ? readAlert(node) : null), [node]);
+  const htmlBlocks = useMemo(() => (node.type === "html_block" ? htmlToAst(node.content ?? "") : null), [node]);
+  const detailsContent = useMemo(() => (node.type === "details" ? (node.children ?? []).slice(1) : null), [node]);
+  const footnoteNote = useMemo(() => (node.type === "document" ? footnoteNoteRenderer(node) : null), [node]);
   const definitionList = useMemo(
     () => (definitionLists && node.type === "paragraph" ? readDefinitionList(node) : null),
     [definitionLists, node],
@@ -284,7 +304,8 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
 
   switch (node.type) {
     case "document": {
-      const blocks = node.children ?? [];
+      const blocks = groupHtmlDetails(node.children ?? []);
+      let content: ReactElement;
       if (canGroupDocumentBlocks(blocks, styles?.document)) {
         const groups: ReactNode[] = [];
         for (let start = 0; start < blocks.length; start += BLOCK_GROUP_SIZE) {
@@ -292,17 +313,53 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
             <BlockGroup key={start} nodes={blocks} start={start} end={Math.min(start + BLOCK_GROUP_SIZE, blocks.length)} depth={depth} />,
           );
         }
-        return <View layout={{ width: "100%" }}>{groups}</View>;
+        content = <View layout={{ width: "100%" }}>{groups}</View>;
+      } else {
+        content = (
+          <View layout={blockLayout({ width: "100%" }, styles?.document)} style={blockStyle(undefined, styles?.document)}>
+            {children({ nodeStyle: undefined })}
+          </View>
+        );
       }
-      return (
-        <View layout={blockLayout({ width: "100%" }, styles?.document)} style={blockStyle(undefined, styles?.document)}>
-          {children({ nodeStyle: undefined })}
-        </View>
+      return footnoteNote ? (
+        <FootnoteNoteContext.Provider value={footnoteNote}>{content}</FootnoteNoteContext.Provider>
+      ) : (
+        content
       );
     }
 
+    case "details":
+      return (
+        <Details
+          summary={flattenInline(node.children?.[0]?.children ?? [], { ...attributes, fontWeight: 600 }, theme, styles)}
+          open={node.checked ?? false}
+          attributes={attributes}
+          {...(styles?.details ? { nodeStyle: styles.details } : {})}
+        >
+          {renderChildren(detailsContent ?? [], {
+            depth,
+            inListItem: false,
+            attributes,
+            lineHeight: bodyLineHeight,
+            spaced: true,
+          })}
+        </Details>
+      );
+
     case "paragraph": {
       const paragraphAttributes = applyTextStyle(attributes, styles?.paragraph);
+      if (node.align === "center" || node.align === "right") {
+        // An HTML `<p align>`: its text and its images go to that side.
+        return (
+          <View layout={{ alignItems: node.align === "center" ? "center" : "flex-end" }}>
+            {children({
+              attributes: paragraphAttributes,
+              lineHeight: lineHeightFor(paragraphAttributes, styles?.paragraph ?? styles?.text),
+              nodeStyle: { ...styles?.paragraph, textAlign: node.align },
+            })}
+          </View>
+        );
+      }
       if (definitionList) {
         const lineHeight = lineHeightFor(paragraphAttributes, styles?.paragraph ?? styles?.text);
         const group = { depth, inListItem, lineHeight, spaced: false };
@@ -398,26 +455,9 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       );
     }
 
-    case "html_block": {
-      if (isHtmlComment(node.content ?? "")) return null;
-      const htmlAttributes = applyTextStyle(
-        {
-          ...attributes,
-          monospace: true,
-          fontFamily: theme.fontFamilies.mono ?? "",
-          fontSize: theme.fontSizes.s,
-          color: toColor(theme.colors.textMuted, attributes.color),
-        },
-        styles?.html_block,
-      );
-      return (
-        <TextBlockView
-          block={plainTextBlock((node.content ?? "").replace(/\n$/, ""), htmlAttributes)}
-          lineHeight={Math.round(htmlAttributes.fontSize * 1.5)}
-          layout={blockLayout({ marginBottom: theme.spacing.l }, styles?.html_block)}
-        />
-      );
-    }
+    case "html_block":
+      // The HTML draws as the Markdown nodes it stands for. A comment or a script gives none.
+      return <>{renderChildren(htmlBlocks ?? [], { depth, inListItem, attributes, lineHeight: bodyLineHeight, spaced: !inListItem })}</>;
 
     case "horizontal_rule":
       return <HorizontalRule {...(styles?.horizontal_rule ? { nodeStyle: styles.horizontal_rule } : {})} />;
@@ -450,30 +490,39 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       return (
         <View
           layout={blockLayout(
-            nested ? { marginLeft: nestedMargin } : { marginBottom: theme.spacing.m },
+            nested
+              ? outerItemRtl
+                ? { marginRight: nestedMargin }
+                : { marginLeft: nestedMargin }
+              : { marginBottom: theme.spacing.m },
             styles?.list,
           )}
           style={blockStyle(undefined, styles?.list)}
         >
           <ListLevelContext.Provider value={level}>
             <ListMarkerColumnContext.Provider value={markerColumn}>
-            {(node.children ?? []).map((item, index) =>
-              item.type === "task_list_item" ? (
-                <NodeRenderer key={index} node={item} depth={depth + 1} inListItem />
-              ) : (
-                <ListItem
-                  key={index}
-                  marker={listMarker(ordered, start, index, depth)}
-                  {...(markerWidth === undefined ? {} : { markerWidth })}
-                  loose={isLooseItem(item)}
-                  rtl={isRtlText(leadingText(item))}
-                  attributes={attributes}
-                  {...(styles?.list_item ? { nodeStyle: styles.list_item } : {})}
-                >
-                  <NodeRenderer node={item} depth={depth + 1} inListItem />
-                </ListItem>
-              ),
-            )}
+            {(node.children ?? []).map((item, index) => {
+              const rtl = isRtlText(leadingText(item));
+              return (
+                // A list inside the item indents from the side its marker is on.
+                <ListRtlContext.Provider key={index} value={rtl}>
+                  {item.type === "task_list_item" ? (
+                    <NodeRenderer node={item} depth={depth + 1} inListItem />
+                  ) : (
+                    <ListItem
+                      marker={listMarker(ordered, start, index, depth)}
+                      {...(markerWidth === undefined ? {} : { markerWidth })}
+                      loose={isLooseItem(item)}
+                      rtl={rtl}
+                      attributes={attributes}
+                      {...(styles?.list_item ? { nodeStyle: styles.list_item } : {})}
+                    >
+                      <NodeRenderer node={item} depth={depth + 1} inListItem />
+                    </ListItem>
+                  )}
+                </ListRtlContext.Provider>
+              );
+            })}
             </ListMarkerColumnContext.Provider>
           </ListLevelContext.Provider>
         </View>

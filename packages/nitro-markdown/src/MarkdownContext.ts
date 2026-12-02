@@ -5,6 +5,7 @@ import {
   type ComponentType,
 } from "react";
 import type { MarkdownNode } from "./headless";
+import type { AlertKind } from "./render/block-model";
 import type { MarkdownErrorPhase } from "./utils/parse-pipeline";
 import {
   defaultMarkdownTheme,
@@ -122,6 +123,8 @@ export type CustomRendererPropsByNode = {
   footnote_reference: CustomRendererProps;
   footnote_section: CustomRendererProps;
   footnote_definition: CustomRendererProps;
+  details: CustomRendererProps;
+  details_summary: CustomRendererProps;
 };
 
 export type CustomRenderers = Partial<{
@@ -146,6 +149,7 @@ export type MarkdownContextValue = {
   highlightCode?: boolean | CodeHighlighter;
   tableOptions?: TableOptions;
   definitionLists?: boolean;
+  alertTitles?: Partial<Record<AlertKind, string>>;
   imageOptions?: UrlSafetyOptions;
   onError?: (error: unknown, phase: MarkdownErrorPhase) => void;
 };

@@ -256,7 +256,8 @@ type BlockNodeType =
   | "math_block"
   | "html_block"
   | "footnote_section"
-  | "footnote_definition";
+  | "footnote_definition"
+  | "details";
 
 /**
  * Per-node style overrides. Inline nodes draw inside their paragraph text,

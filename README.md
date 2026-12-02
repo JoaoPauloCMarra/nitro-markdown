@@ -142,14 +142,16 @@ The parser reads CommonMark and GFM. These cases have tests in the conformance c
 | `&amp;`, `&#169;`, `&#x1F600;` | Decoded in text, link URLs, titles and alt text. Not in code. An unknown name stays as written. |
 | `https://a.com/path.` | The link ends before the dot. `(…)` in a path stays in the link when the parentheses are balanced. |
 | `<br>`, `<br/>` | A line break, with or without `options.html`. `\<br>` and `<br>` in code stay text. |
-| `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<code>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<ins>`, `<s>`, `<del>` | With `options.html`, the text between a pair of these tags gets the style and the tags do not show. Other tags show as source. |
-| `[^1]` and `[^1]: note` | Footnotes, with `options.footnotes`. A reference is a raised number; a press gives `#footnote-<label>` to `onLinkPress`. The notes that the text refers to come at the end, numbered in order of first use. |
+| Inline HTML: `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<code>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<ins>`, `<s>`, `<del>`, `<a href>`, `<img alt>` | With `options.html`, as in a browser: the text between a pair of tags gets the style or the link, an image shows its alt text, and a tag with no meaning here (`<span>`) shows its text. |
+| HTML blocks: `<h1>`–`<h6>`, `<p>`, `<div>`, `<ul>`, `<ol>`, `<table>`, `<blockquote>`, `<pre>`, `<hr>`, `<img>`, `<p align>` | With `options.html`, a block of HTML draws as the Markdown it stands for, through the same renderers and the same link and image rules. Scripts, styles and comments show nothing. Nothing in the HTML runs. |
+| `<details>` and `<summary>` | With `options.html`, a summary line that shows and hides its content on a tap. The content can be Markdown between the tags, as on GitHub. `<details open>` starts open. |
+| `[^1]` and `[^1]: note` | Footnotes, with `options.footnotes`. A reference is a raised number. A press calls `onLinkPress` with `#footnote-<label>` and opens the note under the text; return `false` to keep it closed. The notes that the text refers to also come at the end, numbered in order of first use. |
 | `==text==`, `++text++`, `^text^`, `~text~` | Highlight, insert, superscript and subscript, with `options.highlight`, `insert`, `superscript` and `subscript`. Raised and lowered text holds no space, so `2^10 and 3^4` stays text. |
 | `Term` then `: definition` | A definition list, with the `definitionLists` prop: a bold term and indented definitions. Off by default, because chat text can have a line that starts with `: `. |
 | `## Title {#id}` | The id does not show. |
 | `:rocket:` | An emoji, with `plugins={[emojiShortcodes()]}`. The plugin has about 80 common shortcodes; pass a map to add more. |
 | `<!-- comment -->` | Renders nothing, with `options.html`. |
-| `> [!NOTE]` | A GitHub alert: `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` get a title and an accent from `theme.colors.alerts`. Other quotes are plain. |
+| `> [!NOTE]` | A GitHub alert: `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` get a title and an accent from `theme.colors.alerts`. The `alertTitles` prop sets the titles in another language. Other quotes are plain. |
 | `[![badge](img)](url)` | A tappable image. Images next to each other share a row that wraps. |
 | Right-to-left text | A block whose first letter is Hebrew or Arabic starts at the right edge, and a list item has its marker at the right. `textAlign` in `styles` overrides the alignment. |
 | Lists | A loose list has space between its paragraphs. The numbers of an ordered list end at one edge. Lists stop indenting after six levels, so deep text keeps its width. |
@@ -182,11 +184,9 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 
 - Text follows the OS text size setting, but a change of the setting while the app runs applies only to text that is set after it. NitroUI text outside the Markdown does not follow the setting on iOS.
 - Custom renderers for inline nodes are not called inside paragraphs (see [Custom renderers](#custom-renderers)).
-- HTML blocks are not rendered. With `options.html`, a block such as `<details>` or `<table>` shows as source; a custom `html_block` renderer can draw it. Inline tags that are not in the table above show as source too.
-- A footnote reference does not scroll to its note: the view cannot scroll its parent. Handle `#footnote-<label>` in `onLinkPress`.
-- Alert titles are in English; a custom `blockquote` renderer can change them.
-- A list nested inside a right-to-left list item indents from the left.
-- A line of TeX that starts with `+`, `-` or a number and a dot inside `$$ … $$` on the same lines as text starts a Markdown list. Put display math on its own lines.
+- HTML is a subset: CSS (`style`, `class`), forms, `colspan` and `rowspan`, and embedded media (`<video>`, `<iframe>`, `<svg>`) are not drawn. Their text shows.
+- A press on a footnote reference opens the note under the text. It does not scroll to the list of notes at the end: NitroUI has no scroll command.
+- Markdown block rules come first, as in every CommonMark parser: inside `$$ … $$` that shares its lines with text, a line of TeX that starts with `+`, `-` or a number and a dot starts a list. Put display math on its own lines.
 
 ## Migrating from react-native-nitro-markdown
 

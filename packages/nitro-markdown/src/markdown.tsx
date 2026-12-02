@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FC } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import {
   List,
   View,
@@ -8,6 +8,7 @@ import {
 
 } from "nitro-ui-renderer";
 import type { MarkdownNode } from "./headless";
+import type { AlertKind } from "./render/block-model";
 import {
   cloneInternalAst,
   cloneMarkdownNode,
@@ -23,7 +24,9 @@ import {
   type MarkdownContextValue,
   type TableOptions,
 } from "./MarkdownContext";
-import { NodeRenderer } from "./node-renderer";
+import { NodeRenderer, footnoteNoteRenderer } from "./node-renderer";
+import { FootnoteNoteContext } from "./renderers/blocks";
+import { groupHtmlDetails } from "./utils/html-details";
 import { MarkdownTextView } from "./render/MarkdownTextView";
 import { baseTextAttributes, plainTextBlock, toColor } from "./render/text-runs";
 import {
@@ -276,6 +279,8 @@ export type MarkdownProps = {
    * because chat and log text can have such lines.
    */
   definitionLists?: boolean;
+  /** The titles of GitHub alerts, for a language other than English. An unset kind keeps its English title. */
+  alertTitles?: Partial<Record<AlertKind, string>>;
   imageOptions?: UrlSafetyOptions;
   /**
    * Enable built-in syntax highlighting for code blocks.
@@ -311,6 +316,7 @@ export const Markdown: FC<MarkdownProps> = ({
   virtualization,
   tableOptions,
   definitionLists,
+  alertTitles,
   imageOptions,
   highlightCode,
   errorText = "Error parsing markdown",
@@ -507,6 +513,7 @@ export const Markdown: FC<MarkdownProps> = ({
       ...(onLinkPress ? { onLinkPress } : {}),
       ...(tableOptions ? { tableOptions } : {}),
       ...(definitionLists ? { definitionLists } : {}),
+      ...(alertTitles ? { alertTitles } : {}),
       ...(imageOptions ? { imageOptions } : {}),
       ...(highlightCode === undefined ? {} : { highlightCode }),
     }),
@@ -518,6 +525,7 @@ export const Markdown: FC<MarkdownProps> = ({
       onLinkPress,
       tableOptions,
       definitionLists,
+      alertTitles,
       imageOptions,
       highlightCode,
       reportRenderError,
@@ -528,8 +536,13 @@ export const Markdown: FC<MarkdownProps> = ({
   const topLevelBlocks = useMemo<readonly MarkdownNode[]>(() => {
     const ast = parseResult.ast;
     if (!ast) return [];
-    return ast.type === "document" ? (ast.children ?? []) : [ast];
+    // The same grouping as the document renderer: a `<details>` is one row.
+    return ast.type === "document" ? groupHtmlDetails(ast.children ?? []) : [ast];
   }, [parseResult.ast]);
+  const footnoteNote = useMemo(
+    () => (parseResult.ast?.type === "document" ? footnoteNoteRenderer(parseResult.ast) : null),
+    [parseResult.ast],
+  );
   const shouldVirtualizeBySetting =
     virtualize === true ||
     (virtualize === "auto" && topLevelBlocks.length >= virtualizationMinBlocks);
@@ -564,6 +577,7 @@ export const Markdown: FC<MarkdownProps> = ({
           <VirtualizedBlocks
             blocks={topLevelBlocks}
             contextValue={contextValue}
+            footnoteNote={footnoteNote}
             {...(virtualization ? { options: virtualization } : {})}
           />
         ) : (
@@ -577,6 +591,8 @@ export const Markdown: FC<MarkdownProps> = ({
 type VirtualizedBlocksProps = {
   blocks: readonly MarkdownNode[];
   contextValue: MarkdownContextValue;
+  /** Draws a footnote by label, for the note that opens under a pressed reference. */
+  footnoteNote: ((label: string) => ReactNode) | null;
   options?: MarkdownVirtualizationOptions;
 };
 
@@ -587,7 +603,7 @@ const isSameBlock = (
 ): boolean => previous.data === next.data;
 
 /** Top-level blocks in a native List; each row renders in its own React root. */
-const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, options }) => {
+const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, footnoteNote, options }) => {
   // The effect that creates a source is the one that releases it, so a remount
   // (StrictMode, Fast Refresh) never reuses a released source.
   const [source, setSource] = useState<ListDataSource<BlockItems> | null>(null);
@@ -608,11 +624,13 @@ const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, o
     () => ({
       block: ({ item }: { item: { data: MarkdownNode } }) => (
         <MarkdownContext.Provider value={contextValue}>
-          <NodeRenderer node={item.data} depth={0} inListItem={false} />
+          <FootnoteNoteContext.Provider value={footnoteNote}>
+            <NodeRenderer node={item.data} depth={0} inListItem={false} />
+          </FootnoteNoteContext.Provider>
         </MarkdownContext.Provider>
       ),
     }),
-    [contextValue],
+    [contextValue, footnoteNote],
   );
 
   if (!source) return null;

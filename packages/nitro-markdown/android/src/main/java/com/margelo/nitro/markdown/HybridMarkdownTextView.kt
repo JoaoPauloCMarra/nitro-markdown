@@ -152,6 +152,19 @@ private constructor(
         builder.length,
         Spanned.SPAN_INCLUSIVE_INCLUSIVE,
       )
+    } else if (builder.isNotEmpty()) {
+      // With the natural line height, Android does not count a baseline shift in
+      // the line metrics, so the lines get the room that raised and lowered text needs.
+      val rise = runs.filter { it.baseline == MarkdownBaseline.SUPERSCRIPT }.maxOfOrNull { sp(it.fontSize) * SUPERSCRIPT_RISE }
+      val drop = runs.filter { it.baseline == MarkdownBaseline.SUBSCRIPT }.maxOfOrNull { sp(it.fontSize) * SUBSCRIPT_DROP }
+      if (rise != null || drop != null) {
+        builder.setSpan(
+          ScriptRoomSpan(ceil(rise ?: 0f).toInt(), ceil(drop ?: 0f).toInt()),
+          0,
+          builder.length,
+          Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+        )
+      }
     }
     mathLine.widestFormula = widestFormula
     label.text = builder
@@ -194,6 +207,23 @@ private const val MAX_TEX_SOURCE_CHARS = 2000
 // Fractions of the size of the raised or lowered text.
 private const val SUPERSCRIPT_RISE = 0.45f
 private const val SUBSCRIPT_DROP = 0.2f
+
+/** Adds room above and below each line for raised and lowered text. */
+private class ScriptRoomSpan(private val rise: Int, private val drop: Int) : LineHeightSpan {
+  override fun chooseHeight(
+    text: CharSequence,
+    start: Int,
+    end: Int,
+    spanstartv: Int,
+    lineHeight: Int,
+    fm: Paint.FontMetricsInt,
+  ) {
+    fm.ascent -= rise
+    fm.top -= rise
+    fm.descent += drop
+    fm.bottom += drop
+  }
+}
 
 /** Moves text up (a negative fraction of its size) or down on the line. The line height stays. */
 private class BaselineSpan(private val shift: Float) : android.text.style.MetricAffectingSpan() {
