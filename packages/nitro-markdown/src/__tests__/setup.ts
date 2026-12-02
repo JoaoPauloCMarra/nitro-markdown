@@ -445,6 +445,9 @@ void mock.module("nitro-ui-renderer", () => ({
   List: "List",
   ScrollView: "ScrollView",
   ScrollViewContent: "ScrollViewContent",
+  TapGestureRecognizer: class {
+    onTap: (() => void) | undefined;
+  },
   createListDataSource: jest.fn(() => ({ replaceData: jest.fn(), release: jest.fn() })),
   registerView: jest.fn((name: string) => name),
   viewPropsSetters: {},

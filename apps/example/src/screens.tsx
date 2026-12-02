@@ -10,7 +10,9 @@ import {
   type CustomRenderers,
   type MarkdownParseCompleteResult,
   type NodeStyleOverrides,
+  type ParserOptions,
 } from 'nitro-markdown'
+import { ALL_EDGE_CASES, EDGE_SECTIONS } from './edge-cases'
 import { COMPLEX_MARKDOWN, CUSTOM_RENDER_COMPONENTS, EDGE_CASE_MARKDOWN } from './markdown-test-data'
 import { Button, Screen, Status, colors } from './ui'
 
@@ -169,7 +171,57 @@ export function MathScreen() {
   )
 }
 
-function StreamPanel({ chunks }: { chunks: readonly string[] }) {
+/** Splits text into chunks of whole code points, as a model stream delivers it. */
+const chunksOf = (text: string, size: number): string[] => {
+  const points = Array.from(text)
+  const chunks: string[] = []
+  for (let index = 0; index < points.length; index += size) chunks.push(points.slice(index, index + size).join(''))
+  return chunks
+}
+
+export function EdgeScreen() {
+  const [id, setId] = useState(EDGE_SECTIONS[0]!.id)
+  const [streamed, setStreamed] = useState(false)
+  const [result, setResult] = useState('parsing')
+  const [pressed, setPressed] = useState('none')
+  const section = EDGE_SECTIONS.find((entry) => entry.id === id) ?? EDGE_SECTIONS[0]!
+  const options = section.options ?? PARSER_OPTIONS
+  // Small chunks cut every construct in half at some point.
+  const chunks = useMemo(() => chunksOf(section.markdown, 7), [section])
+  const onParseComplete = useCallback((parsed: MarkdownParseCompleteResult) => {
+    setResult(`blocks=${parsed.ast.children?.length ?? 0} chars=${parsed.text.length}`)
+  }, [])
+  const onLinkPress = useCallback((href: string) => {
+    setPressed(href)
+    return false
+  }, [])
+  return (
+    <View layout={{ flex: 1 }}>
+      <View layout={{ gap: 8, padding: 12 }}>
+        <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {EDGE_SECTIONS.map((entry) => (
+            <Button key={entry.id} title={entry.title} active={entry.id === id} onPress={() => setId(entry.id)} />
+          ))}
+          <Button title={streamed ? 'Static' : 'Stream it'} onPress={() => setStreamed((current) => !current)} />
+        </View>
+        <Status>{`edge ${id} ${streamed ? 'stream' : result}`}</Status>
+        <Status>{`link ${pressed}`}</Status>
+      </View>
+      {streamed ? (
+        <StreamPanel key={id} chunks={chunks} options={options} />
+      ) : (
+        // A new key per section starts each one at the top.
+        <Screen key={id}>
+          <Markdown options={options} highlightCode onParseComplete={onParseComplete} onLinkPress={onLinkPress}>
+            {section.markdown}
+          </Markdown>
+        </Screen>
+      )}
+    </View>
+  )
+}
+
+function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly string[]; options?: ParserOptions }) {
   const session = useMarkdownSession()
   const [state, setState] = useState<{ index: number; running: boolean }>({ index: 0, running: false })
 
@@ -203,7 +255,7 @@ function StreamPanel({ chunks }: { chunks: readonly string[] }) {
         </View>
       }
     >
-      <MarkdownStream session={session} streaming={state.running} options={PARSER_OPTIONS} updateStrategy="raf" />
+      <MarkdownStream session={session} streaming={state.running} options={options} updateStrategy="raf" />
     </Screen>
   )
 }
@@ -235,6 +287,7 @@ const BENCH_CASES = {
   doc: { doc: COMPLEX_MARKDOWN, math: true },
   math: { doc: MATH_BENCH_DOC, math: true },
   'math off': { doc: MATH_BENCH_DOC, math: false },
+  edge: { doc: ALL_EDGE_CASES, math: true },
 } as const
 
 type BenchCase = keyof typeof BENCH_CASES
@@ -295,7 +348,7 @@ export function BenchScreen() {
     <Screen
       header={
         <View layout={{ gap: 8, padding: 16 }}>
-          <View layout={{ flexDirection: 'row', gap: 8 }}>
+          <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(Object.keys(BENCH_CASES) as BenchCase[]).map((id) => (
               <Button key={id} title={`Bench ${id}`} onPress={() => run(id)} />
             ))}

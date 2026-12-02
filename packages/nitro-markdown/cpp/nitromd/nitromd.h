@@ -408,6 +408,10 @@ typedef struct MD_BLOCK_BLANK_DETAIL {
 #define MD_FLAG_HIGHLIGHT                   0x200000 /* Enable ==highlight== spans. */
 #define MD_FLAG_PRESERVEBLANKLINES          0x400000 /* Report blank line runs as MD_BLOCK_BLANK. */
 #define MD_FLAG_INSERT                      0x800000 /* Enable insert extension. */
+/* NitroMarkdown: a "$" with the byte 0x01 on its outer side only opens or only
+ * closes a math span. The wrapper sets this when it rewrote "\(" and "\)".
+ * A high bit, so an upstream flag does not take it soon. */
+#define MD_FLAG_NITROMD_MATHSENTINEL        0x40000000
 
 #define MD_FLAG_PERMISSIVEAUTOLINKS         (MD_FLAG_PERMISSIVEEMAILAUTOLINKS | MD_FLAG_PERMISSIVEURLAUTOLINKS | MD_FLAG_PERMISSIVEWWWAUTOLINKS)
 #define MD_FLAG_NOHTML                      (MD_FLAG_NOHTMLBLOCKS | MD_FLAG_NOHTMLSPANS)

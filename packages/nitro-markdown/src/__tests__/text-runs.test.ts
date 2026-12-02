@@ -1,7 +1,14 @@
 import "./setup";
 import { describe, expect, it } from "bun:test";
 import type { MarkdownNode } from "../headless";
-import { applyTextStyle, baseTextAttributes, displayMathBlock, flattenInline, sameRuns } from "../render/text-runs";
+import {
+  applyTextStyle,
+  baseTextAttributes,
+  displayMathBlock,
+  flattenInline,
+  isRtlText,
+  sameRuns,
+} from "../render/text-runs";
 import { defaultMarkdownTheme } from "../theme";
 
 const theme = defaultMarkdownTheme;
@@ -71,6 +78,87 @@ describe("flattenInline", () => {
     const block = flatten([{ type: "code_inline", content: "x()" }]);
     expect(block.runs[0]).toEqual(expect.objectContaining({ text: "x()", monospace: true }));
     expect(block.runs[0]?.background).not.toBe(0);
+  });
+});
+
+describe("inline code size", () => {
+  it("is one step smaller than body text and keeps the ratio in a heading", () => {
+    const code: MarkdownNode = { type: "code_inline", content: "x" };
+    const sizeAt = (fontSize: number) =>
+      flattenInline([code], { ...baseTextAttributes(theme), fontSize }, theme, undefined).runs[0]?.fontSize;
+    expect(sizeAt(theme.fontSizes.m)).toBe(theme.fontSizes.s);
+    expect(sizeAt(theme.fontSizes.h1)).toBe((theme.fontSizes.h1 * theme.fontSizes.s) / theme.fontSizes.m);
+    // Text that is already small, such as a table cell, keeps its size.
+    expect(sizeAt(theme.fontSizes.xs)).toBe(theme.fontSizes.xs);
+  });
+});
+
+describe("line break tags", () => {
+  it("turns <br> in text into a line break", () => {
+    const block = flatten([text("one<br>two<br/>three<BR />four")]);
+    expect(block.text).toBe("one\ntwo\nthree\nfour");
+    expect(block.runs).toHaveLength(1);
+  });
+
+  it("turns a <br> html node into a line break and keeps other tags as text", () => {
+    const block = flatten([
+      text("a"),
+      { type: "html_inline", content: "<br>" },
+      text("b"),
+      { type: "html_inline", content: "<kbd>" },
+    ]);
+    expect(block.text).toBe("a\nb<kbd>");
+    // The break is body text, not muted like a tag shown as source.
+    expect(block.runs[0]?.text).toBe("a\nb");
+  });
+
+  it("keeps text without tags as it is", () => {
+    expect(flatten([text("1 < 2 and a <b")]).text).toBe("1 < 2 and a <b");
+  });
+});
+
+describe("images in a text block", () => {
+  it("shows the alt text of an image inside a link as the link text", () => {
+    const block = flatten([
+      { type: "link", href: "https://a.b", children: [{ type: "image", href: "https://a.b/i.svg", alt: "build passing" }] },
+    ]);
+    expect(block.text).toBe("build passing");
+    expect(block.links).toEqual(["https://a.b"]);
+    expect(block.runs[0]?.link).toBe(0);
+  });
+
+  it("falls back to the title and shows nothing for an image with neither", () => {
+    expect(flatten([{ type: "image", href: "u", title: "A title" }]).text).toBe("A title");
+    expect(flatten([{ type: "image", href: "u" }]).runs).toEqual([]);
+  });
+});
+
+describe("text next to a block", () => {
+  it("drops the spaces at the edge that touches the block, across runs", () => {
+    const nodes: MarkdownNode[] = [
+      { type: "image", href: "u" },
+      text(" "),
+      { type: "bold", children: [text(" after ")] },
+      text("end "),
+    ];
+    const block = flattenInline(nodes, baseTextAttributes(theme), theme, undefined, 1, 4);
+    expect(block.runs.map((run) => run.text)).toEqual(["after ", "end "]);
+    expect(block.text).toBe("after end ");
+    const before = flattenInline(nodes, baseTextAttributes(theme), theme, undefined, 1, 3);
+    expect(before.text).toBe("after");
+  });
+});
+
+describe("isRtlText", () => {
+  it("follows the first strong character", () => {
+    expect(isRtlText("مرحبا hello")).toBe(true);
+    expect(isRtlText("שלום")).toBe(true);
+    expect(isRtlText("hello مرحبا")).toBe(false);
+    expect(isRtlText("123 - مرحبا")).toBe(true);
+    expect(isRtlText("😀 → مرحبا")).toBe(true);
+    expect(isRtlText("你好 مرحبا")).toBe(false);
+    expect(isRtlText("1 + 2 = 3")).toBe(false);
+    expect(isRtlText("")).toBe(false);
   });
 });
 

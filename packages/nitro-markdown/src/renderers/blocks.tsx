@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useMemo, useState, type FC, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { Linking } from "nitro-ui-core";
-import { Image as NativeImage, View } from "nitro-ui-renderer";
+import { Image as NativeImage, TapGestureRecognizer, View } from "nitro-ui-renderer";
 import { ImageLoader, type Image as LoadedImage } from "nitro-ui-renderer/hybrids";
 import { useMarkdownContext, type LinkPressHandler } from "../MarkdownContext";
 import { MarkdownTextView } from "../render/MarkdownTextView";
+import type { AlertKind } from "../render/block-model";
 import {
   applyTextStyle,
+  isRtlText,
   plainTextBlock,
   toColor,
   type TextAttributes,
   type TextBlock,
 } from "../render/text-runs";
-import type { MarkdownLayoutStyle, MarkdownNodeStyle, MarkdownTheme, MarkdownViewStyle as StyleProps } from "../theme";
+import {
+  defaultMarkdownTheme,
+  type MarkdownLayoutStyle,
+  type MarkdownNodeStyle,
+  type MarkdownTheme,
+  type MarkdownViewStyle as StyleProps,
+} from "../theme";
 import { defaultHighlighter, type CodeHighlighter } from "../utils/code-highlight";
 import { isDev } from "../utils/dev";
 import { getAllowedExternalHref, getAllowedImageHref } from "../utils/link-security";
@@ -79,7 +87,8 @@ export const TextBlockView: FC<TextBlockViewProps> = ({
     <MarkdownTextView
       runs={block.runs}
       lineHeight={lineHeight}
-      textAlign={textAlign ?? "left"}
+      // Text that starts in a right-to-left script starts at the right edge.
+      textAlign={textAlign ?? (isRtlText(block.text) ? "right" : "left")}
       accessibilityText={block.text}
       {...(selectable ? { selectable } : {})}
       {...(links.length > 0 ? { onLinkPress: handleLinkPress } : {})}
@@ -118,10 +127,41 @@ export const headingAttributes = (
 export const headingLineHeight = (attributes: TextAttributes, style: MarkdownNodeStyle | undefined) =>
   style?.lineHeight ?? Math.round(attributes.fontSize * HEADING_LINE_HEIGHT_RATIO);
 
-type ContainerProps = { children?: ReactNode; nodeStyle?: MarkdownNodeStyle };
+const ALERT_TITLES: Record<AlertKind, string> = {
+  note: "Note",
+  tip: "Tip",
+  important: "Important",
+  warning: "Warning",
+  caution: "Caution",
+};
 
-export const Blockquote: FC<ContainerProps> = ({ children, nodeStyle }) => {
+type BlockquoteProps = {
+  children?: ReactNode;
+  nodeStyle?: MarkdownNodeStyle;
+  /** Makes the quote a GitHub alert: an accent bar and a title in the color of its kind. */
+  alert?: AlertKind;
+  /** The text attributes of the quote, for the alert title. */
+  attributes?: TextAttributes;
+};
+
+export const Blockquote: FC<BlockquoteProps> = ({ children, nodeStyle, alert, attributes }) => {
   const { theme } = useMarkdownContext();
+  // A theme without alert colors uses the default palette.
+  const accent = alert
+    ? (theme.colors.alerts?.[alert] ?? defaultMarkdownTheme.colors.alerts?.[alert])
+    : theme.colors.blockquote;
+  const title = useMemo(
+    () =>
+      alert && attributes
+        ? plainTextBlock(ALERT_TITLES[alert], {
+            ...attributes,
+            fontWeight: 600,
+            italic: false,
+            color: toColor(accent, attributes.color),
+          })
+        : null,
+    [alert, attributes, accent],
+  );
   return (
     <View
       layout={blockLayout({ flexDirection: "row", marginVertical: theme.spacing.m }, nodeStyle)}
@@ -130,7 +170,7 @@ export const Blockquote: FC<ContainerProps> = ({ children, nodeStyle }) => {
         nodeStyle,
       )}
     >
-      <View layout={{ width: 4 }} style={{ background: theme.colors.blockquote ?? "transparent" }} />
+      <View layout={{ width: 4 }} style={{ background: accent ?? "transparent" }} />
       <View
         layout={{
           flex: 1,
@@ -139,6 +179,13 @@ export const Blockquote: FC<ContainerProps> = ({ children, nodeStyle }) => {
           paddingVertical: theme.spacing.m,
         }}
       >
+        {title && attributes ? (
+          <TextBlockView
+            block={title}
+            lineHeight={lineHeightFor(attributes, undefined)}
+            layout={{ marginBottom: theme.spacing.xs }}
+          />
+        ) : null}
         {children}
       </View>
     </View>
@@ -231,22 +278,33 @@ export const CodeBlock: FC<CodeBlockProps> = ({ content, language, attributes, n
             color: toColor(theme.colors.codeLanguage, codeAttributes.color),
           })}
           lineHeight={0}
+          textAlign="left"
           layout={{ marginBottom: theme.spacing.s }}
         />
       ) : null}
-      <TextBlockView block={block} lineHeight={nodeStyle?.lineHeight ?? Math.round(codeAttributes.fontSize * 1.5)} selectable />
+      <TextBlockView
+        block={block}
+        lineHeight={nodeStyle?.lineHeight ?? Math.round(codeAttributes.fontSize * 1.5)}
+        // Code reads left to right in every language.
+        textAlign="left"
+        selectable
+      />
     </View>
   );
 };
 
 type ListItemProps = {
   marker: string;
+  /** The width of the marker column; the numbers of an ordered list end at its right edge. */
+  markerWidth?: number;
+  /** An item of a loose list: its paragraphs get space between them. */
+  loose?: boolean;
   attributes: TextAttributes;
   children?: ReactNode;
   nodeStyle?: MarkdownNodeStyle;
 };
 
-export const ListItem: FC<ListItemProps> = ({ marker, attributes, children, nodeStyle }) => {
+export const ListItem: FC<ListItemProps> = ({ marker, markerWidth, loose, attributes, children, nodeStyle }) => {
   const { theme } = useMarkdownContext();
   const markerBlock = useMemo(
     () => plainTextBlock(marker, { ...attributes, color: toColor(theme.colors.accent, attributes.color) }),
@@ -263,22 +321,26 @@ export const ListItem: FC<ListItemProps> = ({ marker, attributes, children, node
       <TextBlockView
         block={markerBlock}
         lineHeight={lineHeightFor(attributes, undefined)}
-        textAlign="center"
-        layout={{ minWidth: 22, marginRight: theme.spacing.s }}
+        textAlign={markerWidth === undefined ? "center" : "right"}
+        layout={{ minWidth: markerWidth ?? 22, marginRight: theme.spacing.s }}
       />
-      <View layout={{ flex: 1, minWidth: 0 }}>{children}</View>
+      <View layout={itemBodyLayout(theme, loose)}>{children}</View>
     </View>
   );
 };
 
+const itemBodyLayout = (theme: MarkdownTheme, loose: boolean | undefined): MarkdownLayoutStyle =>
+  loose ? { flex: 1, minWidth: 0, gap: theme.spacing.m } : { flex: 1, minWidth: 0 };
+
 type TaskListItemProps = {
   checked: boolean;
+  loose?: boolean;
   attributes: TextAttributes;
   children?: ReactNode;
   nodeStyle?: MarkdownNodeStyle;
 };
 
-export const TaskListItem: FC<TaskListItemProps> = ({ checked, attributes, children, nodeStyle }) => {
+export const TaskListItem: FC<TaskListItemProps> = ({ checked, loose, attributes, children, nodeStyle }) => {
   const { theme } = useMarkdownContext();
   const accent = theme.colors.accent ?? "#2563eb";
   const lineHeight = lineHeightFor(attributes, undefined);
@@ -306,7 +368,7 @@ export const TaskListItem: FC<TaskListItemProps> = ({ checked, attributes, child
           <View layout={{ width: 8, height: 8 }} style={{ background: theme.colors.surface ?? "#ffffff", cornerRadius: 2 }} />
         ) : null}
       </View>
-      <View layout={{ flex: 1, minWidth: 0 }}>{children}</View>
+      <View layout={itemBodyLayout(theme, loose)}>{children}</View>
     </View>
   );
 };
@@ -319,15 +381,31 @@ type ImageState =
 type MarkdownImageProps = {
   url: string;
   alt?: string;
+  /** The link the image is in: a tap opens it. */
+  linkHref?: string;
+  /** An image in a row of images has no margin of its own. */
+  inRow?: boolean;
   attributes: TextAttributes;
   nodeStyle?: MarkdownNodeStyle;
 };
 
-/** A remote image, loaded with fetch; shows its alt text while loading and when it fails. */
-export const Image: FC<MarkdownImageProps> = ({ url, alt, attributes, nodeStyle }) => {
-  const { theme, imageOptions } = useMarkdownContext();
+/**
+ * A remote image, loaded with fetch; shows its alt text while loading and when it fails.
+ * It draws at its own size and shrinks to the width of its parent, so a small image stays sharp.
+ */
+export const Image: FC<MarkdownImageProps> = ({ url, alt, linkHref, inRow, attributes, nodeStyle }) => {
+  const { theme, imageOptions, onLinkPress } = useMarkdownContext();
   const href = getAllowedImageHref(url, imageOptions);
   const [state, setState] = useState<ImageState>({ status: "loading" });
+  // One recognizer per link: a new `onLinkPress` function must not make a new native object.
+  const linkPress = useRef(onLinkPress);
+  linkPress.current = onLinkPress;
+  const tap = useMemo(() => {
+    if (linkHref === undefined) return null;
+    const recognizer = new TapGestureRecognizer();
+    recognizer.onTap = () => void pressLink(linkHref, linkPress.current);
+    return recognizer;
+  }, [linkHref]);
 
   useEffect(() => {
     if (!href) return;
@@ -351,29 +429,54 @@ export const Image: FC<MarkdownImageProps> = ({ url, alt, attributes, nodeStyle 
     };
   }, [href]);
 
-  const layoutBase: MarkdownLayoutStyle = { marginVertical: theme.spacing.m };
+  const layoutBase: MarkdownLayoutStyle = inRow ? {} : { marginVertical: theme.spacing.m };
   if (href && state.status === "loaded" && state.image.width > 0 && state.image.height > 0) {
     return (
       <NativeImage
         image={state.image}
         resizeMode="contain"
         layout={blockLayout(
-          { ...layoutBase, width: "100%", aspectRatio: state.image.width / state.image.height },
+          {
+            ...layoutBase,
+            width: state.image.width,
+            maxWidth: "100%",
+            aspectRatio: state.image.width / state.image.height,
+          },
           nodeStyle,
         )}
         style={blockStyle({ cornerRadius: theme.borderRadius.m }, nodeStyle)}
+        {...(tap ? { gestureRecognizers: [tap] } : {})}
       />
     );
   }
   const label = alt ? alt : href ? "" : url;
   if (!label) return <View layout={blockLayout({ ...layoutBase, height: 0 }, nodeStyle)} />;
+  const labelAttributes: TextAttributes = {
+    ...attributes,
+    italic: true,
+    color: toColor(theme.colors.textMuted, attributes.color),
+  };
+  // The alt text of a linked image is the link while the image is not there.
+  const block: TextBlock =
+    linkHref === undefined
+      ? plainTextBlock(label, labelAttributes)
+      : {
+          runs: [
+            {
+              ...labelAttributes,
+              color: toColor(theme.colors.link, labelAttributes.color),
+              underline: true,
+              text: label,
+              link: 0,
+              math: "none",
+            },
+          ],
+          links: [linkHref],
+          text: label,
+        };
   return (
     <TextBlockView
-      block={plainTextBlock(label, {
-        ...attributes,
-        italic: true,
-        color: toColor(theme.colors.textMuted, attributes.color),
-      })}
+      block={block}
       lineHeight={lineHeightFor(attributes, undefined)}
       layout={blockLayout(layoutBase, nodeStyle)}
     />

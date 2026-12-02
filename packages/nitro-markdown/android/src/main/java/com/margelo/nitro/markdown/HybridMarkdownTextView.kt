@@ -126,10 +126,12 @@ private constructor(
       }
     }
     label.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+    // LEFT and RIGHT are edges of the view. START and END follow the direction of each
+    // paragraph, so a right-aligned Arabic paragraph would draw at the left edge.
     label.gravity = when (textAlign) {
-      MarkdownTextAlign.LEFT -> android.view.Gravity.START
+      MarkdownTextAlign.LEFT -> android.view.Gravity.LEFT
       MarkdownTextAlign.CENTER -> android.view.Gravity.CENTER_HORIZONTAL
-      MarkdownTextAlign.RIGHT -> android.view.Gravity.END
+      MarkdownTextAlign.RIGHT -> android.view.Gravity.RIGHT
     }
     // TextView line spacing skips the last line, so a span sets every line.
     if (lineHeight.isFinite() && lineHeight > 0 && builder.isNotEmpty()) {

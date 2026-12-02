@@ -38,6 +38,14 @@
 - Guard `static_cast<int>` from float or double against NaN and Inf.
 - `MarkdownTextView` uses a fixed line height on both platforms. On Android, a `LineHeightSpan` sets it, because `TextView` line spacing skips the last line.
 
+## Parser
+
+- `cpp/core/NitroMD4CParser.cpp` is the only caller of the parser engine. It decodes entities (`cpp/core/Entities`, table in `cpp/nitromd/nitromd_entity.c`) and unescapes `\|` in code spans inside table cells.
+- `options.latexDelimiters`: `cpp/core/MathDelimiters` rewrites matched `\( … \)` to `0x01 $ … $ 0x01` and `\[ … \]` to `$$ … $$` in a copy of the input before the parse. Each delimiter keeps its two bytes, so source offsets stay valid. The text callbacks undo the rewrite for code, TeX, HTML and for delimiters the engine did not read as math (`appendInputText`). Do not change the length of the input in a pre-pass.
+- The engine fork has local changes for GFM tables after a paragraph, autolink ends and the math sentinel. `cpp/nitromd/UPSTREAM.md` lists them; re-apply them on a sync.
+- `cpp/core/StreamFilter.cpp` finds the head row of a table inside a paragraph (`tableStart`), so a stream shows a table that follows prose row by row.
+- Parser behavior is tested with the real engine in `bun run test:cpp` (`src/__fixtures__/conformance-corpus.json`) and on devices (`apps/example/__tests__/edge-cases.harness.tsx`). `bun test` uses a mock parser: it cannot prove parser behavior.
+
 ## Rendering
 
 - Each run of inline nodes in a block becomes one `MarkdownTextView` (`render/text-runs.ts` flattens the nodes into runs). Custom renderers for inline nodes are not called inside a text block.
@@ -50,6 +58,10 @@
 - The example Bench screen times 10 runs to the next frame (`mount_p50`, `append_p50`) for the sample document and a formula document with math on and off. Use it before and after a change to the render path.
 - Math: a formula is a `MarkdownTextRun` with `math` set and the TeX in `text`. `MarkdownMathAttachment.swift` and `MarkdownMathSpan.kt` draw it with RaTeX inside the text view; only those two files import RaTeX. A paragraph with a formula lets its lines grow past the fixed line height. Keep the `RaTeX` pin in `Package.swift` and `android/nitro-ui.gradle` on the same version.
 - Text sizes and line heights follow the OS text size in the native view (`UIFontMetrics` on iOS, `sp` on Android). JS layout does not know the scale, and a native view cannot ask NitroUI for a layout pass, so a live change applies to text set after it.
+- Images: an `image` node is a block. `renderChildren` in `src/node-renderer.tsx` puts images next to each other, and links that hold only images, in one wrapping row (`MediaRow`); `MediaContext` gives an image its link. In a text block (a heading, a table cell, a link with text) `flattenInline` draws an image as its alt text. An image draws at its pixel size as points with `maxWidth: "100%"`.
+- Text direction: `TextBlockView` sets `textAlign` to `"right"` when the first letter of the block is Hebrew or Arabic (`isRtlText`). `"left"` and `"right"` are edges of the view on both platforms: Android uses `Gravity.LEFT` and `Gravity.RIGHT`, because `START` and `END` follow the direction of each paragraph.
+- Lists: `ListLevelContext` and `ListMarkerColumnContext` are contexts of numbers, so an unchanged value re-renders no item. Past `MAX_LIST_INDENT_LEVELS` a nested list has a negative left margin of its parent's marker column. Do not replace them with one object context.
+- `src/render/block-model.ts` holds the pure rules of the block renderers (image links, GitHub alerts, marker width, loose items, HTML comments). Keep new rules there, with unit tests.
 - Pipeline order for `Markdown`: `beforeParse` plugins (by `priority`, descending) -> parse or `sourceAst` -> `afterParse` plugins -> `astTransform` -> render. `onError` receives `(error, phase, pluginName?)` and does not abort the pipeline.
 
 ## Streaming
@@ -63,6 +75,8 @@
 
 ## Tests on Devices
 
+- The Edge tab of the example (`apps/example/src/edge-cases.ts`) has one page per group of edge cases, and each page can stream in 7-character chunks. `edge-cases.harness.tsx` parses, renders and streams every page. Add a new case to a page there, and to the conformance corpus when the parser decides it.
+- Do not poll the app (`wait` for a text, a snapshot) while the Bench screen runs: reading the accessibility tree of 300 text views blocks the UI thread and adds 200 ms outliers to `mount_p90`.
 - The harness API is `render`, `waitFor`, `spyOn`, `fn`; there are no module mocks. Spy on prototypes, for example `spyOn(ListDataSource.prototype, 'replaceData')`.
 - The harness root clips children to the window height. Measure tall content inside `ScrollView` / `ScrollViewContent`.
 - Keep `List` tests at a few thousand points of height. A very tall `List` binds every row on the UI thread and can drop the harness connection.

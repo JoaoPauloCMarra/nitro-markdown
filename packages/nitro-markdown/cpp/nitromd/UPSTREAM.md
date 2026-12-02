@@ -40,8 +40,22 @@ The fork is deliberately minimal so upstream fixes stay easy to re-apply:
 5. **Explicit capacity bounds** — Label-table growth checks both the stored
    unsigned capacity and allocation byte size before narrowing. The fixed
    admonition tag lengths are explicitly converted to `MD_OFFSET`.
+6. **Tables interrupt a paragraph** — As in GFM, a delimiter row turns the last
+   line of a paragraph into a table head when that line has the same number of
+   cells (`md_can_table_interrupt_paragraph`, and the split in
+   `md_process_line`). Upstream needs a blank line before the table.
+7. **Permissive autolink ends** — A URL path may hold balanced parentheses, a
+   dot that ends the URL is left out of it, and `:`, `"` and `'` may follow a
+   URL (`md_analyze_permissive_autolink`).
+8. **Math sentinel** — A `$` with the byte `0x01` on its outer side only opens
+   or only closes a math span, next to any character. The C++ wrapper writes
+   that byte when it rewrites `\(` and `\)` (`cpp/core/MathDelimiters`).
+9. **Entity table** — `nitromd_entity.c` / `nitromd_entity.h` are upstream
+   `src/entity.c` / `src/entity.h` from the same release, with the lookup
+   renamed to `nitromd_entity_lookup`. `cpp/core/Entities` uses it to decode
+   entities, which upstream leaves to its HTML renderer.
 
-Everything else is stock md4c. When resolving the 0.6.0 sync, the table-row code uses the upstream cell-offset logic with the
+Changes 6 to 8 carry a `NitroMarkdown:` comment in the source. Everything else is stock md4c. When resolving the 0.6.0 sync, the table-row code uses the upstream cell-offset logic with the
 source-offset arguments added, and the reference-definition thematic break fix records the break's source range. The C++ wrapper lives in
 `../core/NitroMD4CParser.{hpp,cpp}` and is the only intended entry point.
 
