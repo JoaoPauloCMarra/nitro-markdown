@@ -89,7 +89,8 @@
 
 ## Documentation
 
-- Update `CHANGELOG.md` for consumer-visible changes. PR and release descriptions follow the workspace `AGENTS.md` section "PR And Release Descriptions".
+- Update `CHANGELOG.md` for consumer-visible changes.
+- A PR body and a GitHub release description use the same short text, in the format of `.github/pull_request_template.md`: one sentence of 25 words or fewer, `### Breaking changes` (each with its migration, or `- None.`), `### Changes` (8 bullets or fewer, one user-visible change per line), and a link to the CHANGELOG. Keep it under 25 lines, in plain words, with no file paths, internal function names or test details.
 - Keep `README.md` and `apps/example` in sync with API changes. Keep paths repo-relative.
 - `docs/README.md` is the index of the guides. `docs/api.md` follows the exported types: update it with every change to a prop, an option, a node type or an export. `docs/markdown-support.md` lists what each construct does; `docs/theming.md` lists the theme tokens and the palette.
 - `llms.txt` is the index for AI assistants. Add a new page to it, to `docs/README.md` and to the README table.

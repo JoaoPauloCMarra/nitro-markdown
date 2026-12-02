@@ -1,6 +1,18 @@
 # nitro-markdown
 
+[![CI](https://github.com/JoaoPauloCMarra/nitro-markdown/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoaoPauloCMarra/nitro-markdown/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3b3f8c.svg)](LICENSE)
+![Platforms: iOS and Android](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-6b6fd0.svg)
+
 Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps on iOS and Android.
+
+<p>
+  <img src="docs/assets/example-document.png" alt="A Markdown document in the dark theme on an iPhone" width="260" />
+  <img src="docs/assets/example-math.png" alt="Inline and display math in the native text view" width="260" />
+  <img src="docs/assets/example-themes.png" alt="The light theme and the minimal styling strategy" width="260" />
+</p>
+
+The pictures show the example app in `apps/example` on an iPhone.
 
 A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the AST. Each paragraph, heading and table cell draws as one native text view: TextKit on iOS, `TextView` on Android.
 

@@ -1,1 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/JoaoPauloCMarra/nitro-markdown/blob/main/docs/README.md
+    about: Guides and the API reference. Read these before you open an issue.
+  - name: Security vulnerability
+    url: https://github.com/JoaoPauloCMarra/nitro-markdown/security/advisories/new
+    about: Report a vulnerability in private. Do not open a public issue for it.

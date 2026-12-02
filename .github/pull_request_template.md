@@ -1,6 +1,6 @@
-<!-- Same text as the GitHub release description. Keep it under 25 lines; the CHANGELOG has the full detail. Format: workspace AGENTS.md, "PR And Release Descriptions". -->
+<!-- Keep it under 25 lines and in plain words. No file paths or test details. The format is in AGENTS.md, "Documentation". -->
 
-<One sentence, 25 words or fewer: what this release gives users.>
+<One sentence, 25 words or fewer: what this change gives users.>
 
 ### Breaking changes
 
