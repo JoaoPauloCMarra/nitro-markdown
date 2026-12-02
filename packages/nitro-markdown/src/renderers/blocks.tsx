@@ -50,6 +50,8 @@ type TextBlockViewProps = {
   block: TextBlock;
   lineHeight: number;
   textAlign?: "left" | "center" | "right";
+  /** Lets the user select and copy the text. */
+  selectable?: boolean;
   layout?: MarkdownLayoutStyle;
   style?: StyleProps;
 };
@@ -59,6 +61,7 @@ export const TextBlockView: FC<TextBlockViewProps> = ({
   block,
   lineHeight,
   textAlign,
+  selectable,
   layout,
   style,
 }) => {
@@ -78,6 +81,7 @@ export const TextBlockView: FC<TextBlockViewProps> = ({
       lineHeight={lineHeight}
       textAlign={textAlign ?? "left"}
       accessibilityText={block.text}
+      {...(selectable ? { selectable } : {})}
       {...(links.length > 0 ? { onLinkPress: handleLinkPress } : {})}
       {...(layout ? { layout } : {})}
       {...(style ? { style } : {})}
@@ -230,7 +234,7 @@ export const CodeBlock: FC<CodeBlockProps> = ({ content, language, attributes, n
           layout={{ marginBottom: theme.spacing.s }}
         />
       ) : null}
-      <TextBlockView block={block} lineHeight={nodeStyle?.lineHeight ?? Math.round(codeAttributes.fontSize * 1.5)} />
+      <TextBlockView block={block} lineHeight={nodeStyle?.lineHeight ?? Math.round(codeAttributes.fontSize * 1.5)} selectable />
     </View>
   );
 };

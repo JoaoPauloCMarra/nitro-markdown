@@ -41,6 +41,8 @@ export declare class MarkdownTextView extends View {
   /** Line height in points. 0 uses the font's natural line height. */
   lineHeight: number;
   textAlign: MarkdownTextAlign;
+  /** Lets the user select and copy the text. */
+  selectable: boolean;
   /** Text read by screen readers. Empty reads the runs. */
   accessibilityText: string;
   onLinkPress?: (index: number) => void;

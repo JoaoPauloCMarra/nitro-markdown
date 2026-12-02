@@ -10,6 +10,8 @@ export type MarkdownTextViewProps = Omit<SharedViewProps, "children"> & {
   /** Line height in points; 0 uses the font's line height. */
   lineHeight?: number;
   textAlign?: MarkdownTextAlign;
+  /** Lets the user select and copy the text. */
+  selectable?: boolean;
   /** Screen reader text; empty reads the runs. */
   accessibilityText?: string;
   /** Receives the index of the pressed run's link. */
@@ -36,6 +38,9 @@ export const MarkdownTextView = registerView(
     },
     textAlign(view, value) {
       view.textAlign = value ?? "left";
+    },
+    selectable(view, value) {
+      view.selectable = value ?? false;
     },
     accessibilityText(view, value) {
       view.accessibilityText = value ?? "";

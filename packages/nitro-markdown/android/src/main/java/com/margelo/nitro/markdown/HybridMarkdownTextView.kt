@@ -16,6 +16,7 @@ import android.text.style.LineHeightSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
+import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
 import com.margelo.nitro.core.Callback
@@ -51,6 +52,9 @@ private constructor(
   override var textAlign: MarkdownTextAlign = MarkdownTextAlign.LEFT
     set(value) { field = value; needsTextUpdate = true }
 
+  override var selectable: Boolean = false
+    set(value) { field = value; needsTextUpdate = true }
+
   override var accessibilityText: String = ""
     set(value) { field = value; updateAccessibility() }
 
@@ -60,7 +64,9 @@ private constructor(
   override fun afterUpdate() {
     nativeState.afterUpdate()
     if (!needsTextUpdate) return
-    val density = label.resources.displayMetrics.density
+    val metrics = label.resources.displayMetrics
+    // Text sizes follow the user's font size setting.
+    fun sp(value: Double) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value.toFloat(), metrics)
     val builder = SpannableStringBuilder()
     var widestFormula = 0f
     for (run in runs) {
@@ -75,7 +81,7 @@ private constructor(
         MarkdownMathSpan.create(
           run.text,
           run.math == MarkdownMathMode.DISPLAY,
-          (run.fontSize * density).toFloat(),
+          sp(run.fontSize),
           ViewState.colorToArgb(run.color),
           mathLine,
         )
@@ -88,7 +94,7 @@ private constructor(
       if (start == end) continue
       val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
       builder.setSpan(ForegroundColorSpan(ViewState.colorToArgb(run.color)), start, end, flags)
-      builder.setSpan(AbsoluteSizeSpan((run.fontSize * density).roundToInt(), false), start, end, flags)
+      builder.setSpan(AbsoluteSizeSpan(sp(run.fontSize).roundToInt(), false), start, end, flags)
       // TeX that does not parse shows as its source.
       builder.setSpan(TypefaceSpan(if (isMath && formula == null) Typeface.MONOSPACE else typeface(run)), start, end, flags)
       if (formula != null) {
@@ -119,8 +125,12 @@ private constructor(
     }
     // TextView line spacing skips the last line, so a span sets every line.
     if (lineHeight.isFinite() && lineHeight > 0 && builder.isNotEmpty()) {
+      // Android scales large sizes less than small ones, so the line height
+      // takes the scale of the largest font in the text, not its own.
+      val largest = runs.maxOf { it.fontSize }
+      val textScale = sp(largest) / (largest * metrics.density)
       builder.setSpan(
-        FixedLineHeightSpan((lineHeight * density).roundToInt()),
+        FixedLineHeightSpan((lineHeight * metrics.density * textScale).roundToInt()),
         0,
         builder.length,
         Spanned.SPAN_INCLUSIVE_INCLUSIVE,
@@ -128,11 +138,16 @@ private constructor(
     }
     mathLine.widestFormula = widestFormula
     label.text = builder
+    // This also sets a movement method, so it goes before the link one.
+    label.setTextIsSelectable(selectable)
     // A movement method makes the TextView clickable, so it would take taps from
     // parent views. Set it only when a link can handle them, as iOS does.
-    label.movementMethod =
-      if (onLinkPress != null && runs.any { it.link >= 0 }) LinkMovementMethod.getInstance() else null
-    label.isFocusable = false
+    if (onLinkPress != null && runs.any { it.link >= 0 }) {
+      label.movementMethod = LinkMovementMethod.getInstance()
+    } else if (!selectable) {
+      label.movementMethod = null
+    }
+    if (!selectable) label.isFocusable = false
     updateAccessibility()
     needsTextUpdate = false
     nativeState.layoutNode.markDirty()

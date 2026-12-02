@@ -17,6 +17,7 @@ public protocol HybridMarkdownTextViewSpec_protocol: HybridMarkdownTextViewSpec_
   var runs: [MarkdownTextRun] { get set }
   var lineHeight: Double { get set }
   var textAlign: MarkdownTextAlign { get set }
+  var selectable: Bool { get set }
   var accessibilityText: String { get set }
   var onLinkPress: (any Callback<(/* index */ Double), Void>)? { get set }
 

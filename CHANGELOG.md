@@ -18,7 +18,6 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - The `react-native-nitro-markdown/math` subpath and `mathRenderers` are removed. Math is built in: inline and display formulas are typeset by RaTeX (KaTeX-compatible) inside the native text view, so no extra package or renderer is needed. A custom `math_block` renderer can still replace display formulas.
 - These exports are removed: `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock`, and the types `LatexMetrics`, `LatexMetricsReader`, `LatexViewComponent`, `LatexViewProps`. Use `NodeRenderer` and `TextBlockView` to draw default content in a custom renderer.
 - Custom renderers for inline nodes (`text`, `bold`, `italic`, `strikethrough`, `link`, `code_inline`, `math_inline`, `line_break`, `soft_break`, `html_inline`) are no longer called inside a paragraph, heading, list item, table cell or block quote. Inline content in a block draws as runs of one native text view. Use `styles.link`, `styles.code_inline` and the other inline style keys instead.
-- Text does not follow the OS text size setting yet.
 
 ### Added
 
@@ -33,5 +32,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `virtualize` renders top-level blocks in a native NitroUI `List` that fills its parent and scrolls.
 - Tables fill the available width. Each column starts at the width of its longest word and on iOS never shrinks below it, so words do not break inside cells. The estimate counts the bold header text and custom `styles.table_cell.layout` padding. When the columns do not fit, the table scrolls horizontally on iOS. On Android the table fits its width and long words can break, because NitroUI `ScrollView` cannot scroll sideways yet.
 - `MarkdownTextView` throws a JS error for a run with a non-finite `fontSize` or `fontWeight`, or a `color` that is not `0xRRGGBBAA`, on iOS and Android.
-- Code blocks wrap long lines.
+- Code blocks wrap long lines. The user can select and copy their text.
+- Text follows the OS text size setting (Dynamic Type on iOS, font scale on Android), with the line height. A change of the setting while the app runs applies to text that is set after it.
+- `MarkdownTextView` and `TextBlockView` take `selectable`.
 - Links open through `Linking` from `nitro-ui-core`, with the same URL allowlist (`http:`, `https:`, `mailto:`, `tel:`, `sms:`).

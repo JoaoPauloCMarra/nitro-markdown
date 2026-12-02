@@ -4,12 +4,15 @@ internal import UIKit
 /// One formula drawn in a line of text. Only this file talks to RaTeX.
 final class MarkdownMathAttachment: NSTextAttachment {
   private let renderer: RaTeXRenderer
+  /// At least the depth of the text font, so a line with only a formula keeps the text baseline.
+  private let depth: CGFloat
   private var drawn: (size: CGSize, image: UIImage)?
 
   /// Nil when the TeX does not parse; the caller then shows the source.
-  init?(tex: String, display: Bool, fontSize: CGFloat, rgba: UInt32, color: UIColor) {
+  init?(tex: String, display: Bool, fontSize: CGFloat, minDepth: CGFloat, rgba: UInt32, color: UIColor) {
     guard let list = MarkdownMathAttachment.displayList(tex, display, rgba, color) else { return nil }
     renderer = RaTeXRenderer(displayList: list, fontSize: fontSize)
+    depth = max(renderer.depth, minDepth)
     super.init(data: nil, ofType: nil)
   }
 
@@ -24,7 +27,7 @@ final class MarkdownMathAttachment: NSTextAttachment {
     let width = renderer.width
     let scale = width > lineFrag.width && lineFrag.width > 0 ? lineFrag.width / width : 1
     return CGRect(
-      x: 0, y: -renderer.depth * scale, width: width * scale, height: renderer.totalHeight * scale)
+      x: 0, y: -depth * scale, width: width * scale, height: (renderer.height + depth) * scale)
   }
 
   override func image(
@@ -33,7 +36,7 @@ final class MarkdownMathAttachment: NSTextAttachment {
     let size = imageBounds.size
     guard size.width > 0, size.height > 0, renderer.totalHeight > 0 else { return nil }
     if let drawn, drawn.size == size { return drawn.image }
-    let scale = size.height / renderer.totalHeight
+    let scale = size.height / (renderer.height + depth)
     let image = UIGraphicsImageRenderer(size: size).image { context in
       context.cgContext.scaleBy(x: scale, y: scale)
       renderer.draw(in: context.cgContext)

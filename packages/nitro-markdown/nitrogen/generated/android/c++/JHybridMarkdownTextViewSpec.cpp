@@ -36,6 +36,7 @@ namespace margelo::nitro::Markdown {
       clazz.registerHybridProperty("runs", &JHybridMarkdownTextViewSpec::getRuns, &JHybridMarkdownTextViewSpec::setRuns);
       clazz.registerHybridProperty("lineHeight", &JHybridMarkdownTextViewSpec::getLineHeight, &JHybridMarkdownTextViewSpec::setLineHeight);
       clazz.registerHybridProperty("textAlign", &JHybridMarkdownTextViewSpec::getTextAlign, &JHybridMarkdownTextViewSpec::setTextAlign);
+      clazz.registerHybridProperty("selectable", &JHybridMarkdownTextViewSpec::getSelectable, &JHybridMarkdownTextViewSpec::setSelectable);
       clazz.registerHybridProperty("accessibilityText", &JHybridMarkdownTextViewSpec::getAccessibilityText, &JHybridMarkdownTextViewSpec::setAccessibilityText);
       clazz.registerHybridProperty("onLinkPress", &JHybridMarkdownTextViewSpec::getOnLinkPress, &JHybridMarkdownTextViewSpec::setOnLinkPress);
       clazz.registerHybridConstructor(&JHybridMarkdownTextViewSpec::constructor);
@@ -103,6 +104,15 @@ namespace margelo::nitro::Markdown {
   void JHybridMarkdownTextViewSpec::setTextAlign(const jni::local_ref<JMarkdownTextAlign>& textAlign) {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<JMarkdownTextAlign> /* textAlign */)>("setTextAlign");
     __method(_javaPart, CxxPart::getClass(), textAlign);
+  }
+  jboolean JHybridMarkdownTextViewSpec::getSelectable() {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jboolean()>("getSelectable");
+    auto __result = __method(_javaPart, CxxPart::getClass());
+    return __result;
+  }
+  void JHybridMarkdownTextViewSpec::setSelectable(jboolean selectable) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jboolean /* selectable */)>("setSelectable");
+    __method(_javaPart, CxxPart::getClass(), selectable);
   }
   jni::local_ref<jni::JString> JHybridMarkdownTextViewSpec::getAccessibilityText() {
     static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<jni::JString>()>("getAccessibilityText");

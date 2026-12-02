@@ -161,6 +161,15 @@ public final class HybridMarkdownTextViewSpec_cxx: HybridViewSpec_cxx {
     __implementation.textAlign = textAlign
   }
 
+  public final func getSelectable() -> Bool {
+    let value = __implementation.selectable
+    return value
+  }
+
+  public final func setSelectable(selectable: Bool) -> Void {
+    __implementation.selectable = selectable
+  }
+
   public final func getAccessibilityText() -> String {
     let value = __implementation.accessibilityText
     return value

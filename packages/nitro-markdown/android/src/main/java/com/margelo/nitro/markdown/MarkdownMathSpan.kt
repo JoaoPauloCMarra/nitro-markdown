@@ -22,6 +22,7 @@ internal class MathLineWidth {
 /** One formula drawn in a line of text. Only this file talks to RaTeX. */
 internal class MarkdownMathSpan private constructor(
   private val renderer: RaTeXRenderer,
+  private val inline: Boolean,
   private val line: MathLineWidth,
 ) : ReplacementSpan() {
   val naturalWidth: Float get() = renderer.widthPx
@@ -37,6 +38,13 @@ internal class MarkdownMathSpan private constructor(
     if (fm != null) {
       fm.ascent = -ceil(renderer.heightPx * scale).toInt()
       fm.descent = ceil(renderer.depthPx * scale).toInt()
+      if (inline) {
+        // At least the size of the text font, so a line with only a formula
+        // keeps the text baseline.
+        val font = paint.fontMetricsInt
+        fm.ascent = min(fm.ascent, font.ascent)
+        fm.descent = maxOf(fm.descent, font.descent)
+      }
       fm.top = fm.ascent
       fm.bottom = fm.descent
     }
@@ -70,7 +78,7 @@ internal class MarkdownMathSpan private constructor(
         RaTeXEngine.parseBlocking(tex, display, argb)
       }.also { parsed.put(key, it) }
       val list = result.getOrNull() ?: return null
-      return MarkdownMathSpan(RaTeXRenderer(list, fontSizePx, RaTeXFontLoader::getTypeface), line)
+      return MarkdownMathSpan(RaTeXRenderer(list, fontSizePx, RaTeXFontLoader::getTypeface), !display, line)
     }
   }
 }

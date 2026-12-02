@@ -42,6 +42,14 @@ namespace margelo::nitro::Markdown {
     return _swiftPart.setTextAlign(textAlign);
   }
 
+  bool HybridMarkdownTextViewSpecSwift::getSelectable() {
+    return _swiftPart.getSelectable();
+  }
+
+  void HybridMarkdownTextViewSpecSwift::setSelectable(bool selectable) {
+    return _swiftPart.setSelectable(selectable);
+  }
+
   swift::String HybridMarkdownTextViewSpecSwift::getAccessibilityText() {
     return _swiftPart.getAccessibilityText();
   }
@@ -75,6 +83,7 @@ namespace margelo::nitro::Markdown {
       clazz.registerHybridProperty("runs", &HybridMarkdownTextViewSpecSwift::getRuns, &HybridMarkdownTextViewSpecSwift::setRuns);
       clazz.registerHybridProperty("lineHeight", &HybridMarkdownTextViewSpecSwift::getLineHeight, &HybridMarkdownTextViewSpecSwift::setLineHeight);
       clazz.registerHybridProperty("textAlign", &HybridMarkdownTextViewSpecSwift::getTextAlign, &HybridMarkdownTextViewSpecSwift::setTextAlign);
+      clazz.registerHybridProperty("selectable", &HybridMarkdownTextViewSpecSwift::getSelectable, &HybridMarkdownTextViewSpecSwift::setSelectable);
       clazz.registerHybridProperty("accessibilityText", &HybridMarkdownTextViewSpecSwift::getAccessibilityText, &HybridMarkdownTextViewSpecSwift::setAccessibilityText);
       clazz.registerHybridProperty("onLinkPress", &HybridMarkdownTextViewSpecSwift::getOnLinkPress, &HybridMarkdownTextViewSpecSwift::setOnLinkPress);
       clazz.registerHybridConstructor(&HybridMarkdownTextViewSpecSwift::constructor);

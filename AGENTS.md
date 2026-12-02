@@ -46,7 +46,7 @@
 - `virtualize` renders top-level blocks in a NitroUI `List` that fills its parent.
 - The default `document` renderer groups top-level blocks in wrapper views of 32 (`BLOCK_GROUP_SIZE` in `src/node-renderer.tsx`). Group from the first block; never switch a growing document between the flat and the grouped tree.
 - Math: a formula is a `MarkdownTextRun` with `math` set and the TeX in `text`. `MarkdownMathAttachment.swift` and `MarkdownMathSpan.kt` draw it with RaTeX inside the text view; only those two files import RaTeX. A paragraph with a formula lets its lines grow past the fixed line height. Keep the `RaTeX` pin in `Package.swift` and `android/nitro-ui.gradle` on the same version.
-- Text does not follow the OS text size yet.
+- Text sizes and line heights follow the OS text size in the native view (`UIFontMetrics` on iOS, `sp` on Android). JS layout does not know the scale, and a native view cannot ask NitroUI for a layout pass, so a live change applies to text set after it.
 - Pipeline order for `Markdown`: `beforeParse` plugins (by `priority`, descending) -> parse or `sourceAst` -> `afterParse` plugins -> `astTransform` -> render. `onError` receives `(error, phase, pluginName?)` and does not abort the pipeline.
 
 ## Streaming

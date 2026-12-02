@@ -51,6 +51,12 @@ abstract class HybridMarkdownTextViewSpec: com.margelo.nitro.renderer.HybridView
   @get:Keep
   @set:DoNotStrip
   @set:Keep
+  abstract var selectable: Boolean
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
   abstract var accessibilityText: String
 
   @get:DoNotStrip

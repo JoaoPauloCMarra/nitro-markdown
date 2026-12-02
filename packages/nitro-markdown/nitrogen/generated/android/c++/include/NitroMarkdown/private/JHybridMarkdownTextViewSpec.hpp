@@ -81,6 +81,8 @@ namespace margelo::nitro::Markdown {
     void setLineHeight(jdouble lineHeight);
     jni::local_ref<JMarkdownTextAlign> getTextAlign();
     void setTextAlign(const jni::local_ref<JMarkdownTextAlign>& textAlign);
+    jboolean getSelectable();
+    void setSelectable(jboolean selectable);
     jni::local_ref<jni::JString> getAccessibilityText();
     void setAccessibilityText(const jni::local_ref<jni::JString>& accessibilityText);
     jni::local_ref<JOptional<JCallback<margelo::nitro::Markdown::JCallback_void_double::JavaPart>>> getOnLinkPress();

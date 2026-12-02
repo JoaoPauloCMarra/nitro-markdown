@@ -44,6 +44,7 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   var runs: [MarkdownTextRun] = [] { didSet { needsTextUpdate = true } }
   var lineHeight: Double = 0 { didSet { needsTextUpdate = true } }
   var textAlign: MarkdownTextAlign = .left { didSet { needsTextUpdate = true } }
+  var selectable: Bool = false { didSet { view.isSelectable = selectable } }
   var accessibilityText: String = "" { didSet { updateAccessibility() } }
   var onLinkPress: (any Callback<(Double), Void>)? {
     didSet {
@@ -115,6 +116,7 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
 
   func afterUpdate() throws {
     guard needsTextUpdate else { return }
+    let lineHeight = self.lineHeight.isFinite && self.lineHeight > 0 ? Double(Self.scaled(self.lineHeight)) : 0
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = Self.alignment(textAlign)
     if lineHeight.isFinite, lineHeight > 0 {
@@ -131,14 +133,15 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       }
       if let rgba = UInt32(exactly: run.color),
         let formula = MarkdownMathAttachment(
-          tex: run.text, display: run.math == .display, fontSize: run.fontSize, rgba: rgba, color: Self.color(rgba))
+          tex: run.text, display: run.math == .display, fontSize: Self.scaled(run.fontSize),
+          minDepth: run.math == .inline ? -((attributes[.font] as? UIFont)?.descender ?? 0) : 0, rgba: rgba, color: Self.color(rgba))
       {
         let piece = NSMutableAttributedString(attachment: formula)
         piece.addAttributes(attributes, range: NSRange(location: 0, length: piece.length))
         result.append(piece)
       } else {
         // TeX that does not parse shows as its source.
-        attributes[.font] = UIFont.monospacedSystemFont(ofSize: run.fontSize, weight: .regular)
+        attributes[.font] = UIFont.monospacedSystemFont(ofSize: Self.scaled(run.fontSize), weight: .regular)
         result.append(NSAttributedString(string: run.text, attributes: attributes))
       }
     }
@@ -187,22 +190,30 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     return attributes
   }
 
+  /// A size in points at the user's text size setting. A change of the setting
+  /// applies when the text is next set: a native view cannot ask NitroUI for a
+  /// new layout pass, so rescaling in place would leave stale frames.
+  private static func scaled(_ value: Double) -> CGFloat {
+    UIFontMetrics.default.scaledValue(for: CGFloat(value))
+  }
+
   private static func font(for run: MarkdownTextRun) -> UIFont {
+    let size = scaled(run.fontSize)
     let weight = fontWeight(run.fontWeight)
     var font: UIFont
-    if !run.fontFamily.isEmpty, let custom = UIFont(name: run.fontFamily, size: run.fontSize) {
+    if !run.fontFamily.isEmpty, let custom = UIFont(name: run.fontFamily, size: size) {
       let traits: [UIFontDescriptor.TraitKey: Any] = [.weight: weight]
       let descriptor = custom.fontDescriptor.addingAttributes([.traits: traits])
-      font = UIFont(descriptor: descriptor, size: run.fontSize)
+      font = UIFont(descriptor: descriptor, size: size)
     } else if run.monospace {
-      font = UIFont.monospacedSystemFont(ofSize: run.fontSize, weight: weight)
+      font = UIFont.monospacedSystemFont(ofSize: size, weight: weight)
     } else {
-      font = UIFont.systemFont(ofSize: run.fontSize, weight: weight)
+      font = UIFont.systemFont(ofSize: size, weight: weight)
     }
     if run.italic,
       let descriptor = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(.traitItalic))
     {
-      font = UIFont(descriptor: descriptor, size: run.fontSize)
+      font = UIFont(descriptor: descriptor, size: size)
     }
     return font
   }

@@ -154,7 +154,7 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 
 ## Known gaps
 
-- Text does not follow the OS text size setting yet.
+- Text follows the OS text size setting, but a change of the setting while the app runs applies only to text that is set after it. NitroUI text outside the Markdown does not follow the setting on iOS.
 - Custom renderers for inline nodes are not called inside paragraphs (see [Custom renderers](#custom-renderers)).
 
 ## Migrating from react-native-nitro-markdown

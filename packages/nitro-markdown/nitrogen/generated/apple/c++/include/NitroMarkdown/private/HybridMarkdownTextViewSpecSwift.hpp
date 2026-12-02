@@ -62,6 +62,8 @@ namespace margelo::nitro::Markdown {
     void setLineHeight(double lineHeight);
     ::NitroMarkdown::MarkdownTextAlign getTextAlign();
     void setTextAlign(::NitroMarkdown::MarkdownTextAlign textAlign);
+    bool getSelectable();
+    void setSelectable(bool selectable);
     swift::String getAccessibilityText();
     void setAccessibilityText(const swift::String& accessibilityText);
     swift::Optional<Callback<void(double)>> getOnLinkPress();
