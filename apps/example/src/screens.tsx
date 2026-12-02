@@ -78,12 +78,34 @@ const theme = darkMarkdownTheme;
 | minimal | minimal |
 `
 
+const LIGHT_DOC = `## Default theme
+
+The light theme, with a [link](https://nitro-ui.com) and \`inline code\`.
+
+- A list item
+- [x] A task
+
+> [!WARNING]
+> An alert on the raised surface.
+
+\`\`\`ts
+const theme = defaultMarkdownTheme;
+\`\`\`
+
+| Theme | Surface |
+| :-- | --: |
+| default | white |
+`
+
 export function StylesScreen() {
   return (
     <Screen>
       <Markdown theme={THEME} styles={STYLE_OVERRIDES} highlightCode>
         {STYLES_DOC}
       </Markdown>
+      <View layout={{ marginTop: 24, padding: 16 }} style={{ background: '#ffffff', cornerRadius: 12 }}>
+        <Markdown options={PARSER_OPTIONS} highlightCode>{LIGHT_DOC}</Markdown>
+      </View>
       <View layout={{ marginTop: 24, padding: 12 }} style={{ background: palette.periwinkle, cornerRadius: 12 }}>
         <Markdown stylingStrategy="minimal">{'## Minimal strategy\n\nNo spacing, **system** colors.'}</Markdown>
       </View>
