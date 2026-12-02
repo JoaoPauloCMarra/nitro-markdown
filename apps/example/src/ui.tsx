@@ -1,5 +1,16 @@
-import { useMemo, type ReactNode } from 'react'
-import { ScrollView, ScrollViewContent, TapGestureRecognizer, Text, View, processColor, type ViewProps } from 'nitro-ui-renderer'
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import {
+  AnimationCurve,
+  ScrollView,
+  ScrollViewContent,
+  TapGestureRecognizer,
+  Text,
+  View,
+  processColor,
+  type Animator,
+  type ViewProps,
+  type ViewRef,
+} from 'nitro-ui-renderer'
 import { MarkdownTextView, baseTextAttributes, darkMarkdownTheme, plainTextBlock } from 'nitro-markdown'
 
 /** The indigo ramp of the app, from the ground to the lightest ink. */
@@ -109,32 +120,91 @@ export function Status({ children }: { children: string }) {
   )
 }
 
+type BlobPose = { x: number; y: number; opacity: number }
+
+type BlobProps = {
+  color: PaletteColor
+  /** Where the blob starts: a percentage of the width of the field, and points from its top. */
+  left: `${number}%`
+  top: number
+  /** The pose that the blob drifts to and back from. It starts with no offset. */
+  to: BlobPose
+  seconds: number
+}
+
+const BLOB_CORE = 24
+// The disc sits this far above the field, where the field clips it, and casts its shadow down
+// into the field. Only the blurred shadow shows, so the light has no hard edge.
+const BLOB_LIFT = 400
+const BLOB_REST: BlobPose = { x: 0, y: 0, opacity: 0.9 }
+
 /**
- * The gradient field behind the header, from edge to edge and under the status
- * bar. NitroUI draws linear gradients only, so two layers stand in for a mesh:
- * a ramp from the ground to the mid tones, and one that fades the lower edge
- * into the ground.
+ * One soft light of the mesh: a small disc whose blurred shadow is the glow.
+ * It drifts between two poses with a native animation, so a frame costs no JS;
+ * JS wakes once per leg to start the way back. It is memoized: a render of the
+ * header would set the resting opacity again in the middle of a leg.
+ */
+const Blob = memo(function Blob({ color, left, top, to, seconds }: BlobProps) {
+  const ref = useRef<ViewRef>(null)
+  useEffect(() => {
+    const view = ref.current
+    if (!view) return
+    let animator: Animator | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const drift = (pose: BlobPose, next: BlobPose) => {
+      animator = view.animate(seconds, AnimationCurve.EaseInOut, () => {
+        view.setTranslation(pose.x, pose.y, 0)
+        view.opacity = pose.opacity
+      })
+      animator.startAnimation()
+      timer = setTimeout(() => drift(next, pose), seconds * 1000)
+    }
+    drift(to, BLOB_REST)
+    return () => {
+      if (timer !== undefined) clearTimeout(timer)
+      animator?.stopAnimation(true)
+    }
+  }, [to, seconds])
+  return (
+    <View
+      ref={ref}
+      isUserInteractionEnabled={false}
+      layout={{ position: 'absolute', left, top: top - BLOB_LIFT, width: BLOB_CORE, height: BLOB_CORE }}
+      style={{
+        background: color,
+        cornerRadius: BLOB_CORE / 2,
+        opacity: BLOB_REST.opacity,
+        boxShadow: [{ offsetX: 0, offsetY: BLOB_LIFT, blurRadius: 90, spreadDistance: 90, color }],
+      }}
+    />
+  )
+})
+
+const BLOBS: readonly BlobProps[] = [
+  { color: palette.royal, left: '10%', top: 130, to: { x: 110, y: -70, opacity: 0.65 }, seconds: 11 },
+  { color: palette.iris, left: '50%', top: 10, to: { x: -90, y: 70, opacity: 1 }, seconds: 13 },
+  { color: palette.periwinkle, left: '86%', top: 24, to: { x: -90, y: 44, opacity: 0.55 }, seconds: 9 },
+]
+
+/**
+ * The field behind the header, from edge to edge and under the status bar:
+ * three lights in shades of the palette that drift, and a gradient that fades
+ * the lower edge into the ground.
  */
 export function MeshField({ children, layout }: { children: ReactNode; layout?: ViewProps['layout'] }) {
   return (
-    <View
-      style={{
-        background: {
-          type: 'linear-gradient',
-          colors: [palette.ink, palette.royal, palette.periwinkle, palette.iris],
-          locations: [0.05, 0.42, 0.72, 1],
-          start: { x: 0, y: 0.75 },
-          end: { x: 1, y: 0.15 },
-        },
-      }}
-    >
+    <View layout={{ overflow: 'hidden' }} style={{ background: palette.ink }}>
+      {BLOBS.map((blob) => (
+        <Blob key={blob.color} {...blob} />
+      ))}
       <View
+        isUserInteractionEnabled={false}
         layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         style={{
           background: {
             type: 'linear-gradient',
-            colors: ['rgba(21, 23, 53, 0.1)', 'rgba(21, 23, 53, 0.3)', palette.ink],
-            locations: [0, 0.55, 1],
+            colors: ['rgba(21, 23, 53, 0)', 'rgba(21, 23, 53, 0.25)', palette.ink],
+            locations: [0, 0.6, 1],
           },
         }}
       />

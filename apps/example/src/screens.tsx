@@ -264,52 +264,81 @@ export function EdgeScreen() {
   )
 }
 
+
+/** One demo stream: a pause as a model has before its first token, then one chunk per delay. */
+type StreamRun =
+  | { kind: 'idle' }
+  | { kind: 'waiting'; run: number }
+  | { kind: 'streaming'; run: number; index: number }
+  | { kind: 'done'; run: number; index: number }
+
+const FIRST_CHUNK_DELAY_MS = 600
+const CHUNK_DELAYS_MS = [40, 120, 16] as const
+const STREAM_PADDING = { top: 16, right: 0, bottom: 48, left: 0 } as const
+const FOLLOW_END = { followEnd: true, contentPadding: STREAM_PADDING } as const
+
 function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly string[]; options?: ParserOptions }) {
   const session = useMarkdownSession()
-  const [state, setState] = useState<{ index: number; running: boolean }>({ index: 0, running: false })
+  const [state, setState] = useState<StreamRun>({ kind: 'idle' })
+  const [delayIndex, setDelayIndex] = useState(0)
+  const delayMs = CHUNK_DELAYS_MS[delayIndex]!
 
   useEffect(() => {
-    if (!state.running) return
+    if (state.kind === 'waiting') {
+      const timer = setTimeout(() => setState({ kind: 'streaming', run: state.run, index: 0 }), FIRST_CHUNK_DELAY_MS)
+      return () => clearTimeout(timer)
+    }
+    if (state.kind !== 'streaming') return
     if (state.index >= chunks.length) {
-      setState((current) => ({ ...current, running: false }))
       session.setIsStreaming(false)
+      setState({ kind: 'done', run: state.run, index: state.index })
       return
     }
     const timer = setTimeout(() => {
       session.getSession().append(chunks[state.index]!)
-      setState((current) => ({ ...current, index: current.index + 1 }))
-    }, 16)
+      setState({ kind: 'streaming', run: state.run, index: state.index + 1 })
+    }, delayMs)
     return () => clearTimeout(timer)
-  }, [state, session, chunks])
+  }, [state, session, chunks, delayMs])
+
+  // A screen that closes in the middle of a run does not leave the session marked as streaming.
+  useEffect(() => () => session.setIsStreaming(false), [session])
 
   const start = useCallback(() => {
     session.clear()
     session.setIsStreaming(true)
-    setState({ index: 0, running: true })
+    setState((current) => ({ kind: 'waiting', run: current.kind === 'idle' ? 1 : current.run + 1 }))
   }, [session])
+  const nextDelay = useCallback(() => setDelayIndex((current) => (current + 1) % CHUNK_DELAYS_MS.length), [])
 
-  const done = state.index >= chunks.length && !state.running
+  const active = state.kind === 'waiting' || state.kind === 'streaming'
+  const sent = state.kind === 'streaming' || state.kind === 'done' ? state.index : 0
   return (
-    <Screen
-      header={
-        <Controls>
-          <PillRow>
-            <Button title={state.running ? 'Streaming…' : 'Start stream'} onPress={start} />
-          </PillRow>
-          <Status>{`stream ${done ? 'done' : state.running ? 'running' : 'idle'} chunks=${state.index}/${chunks.length}`}</Status>
-        </Controls>
-      }
-    >
-      <MarkdownStream
-        session={session}
-        theme={THEME}
-        streaming={state.running}
-        options={options}
-        plugins={EDGE_PLUGINS}
-        definitionLists
-        updateStrategy="raf"
-      />
-    </Screen>
+    <View layout={{ flex: 1 }}>
+      <Controls>
+        <PillRow>
+          <Button title={active ? 'Streaming…' : 'Start stream'} onPress={start} />
+          <Button title={`Delay ${delayMs} ms`} onPress={nextDelay} />
+        </PillRow>
+        <Status>{`stream ${state.kind} chunks=${sent}/${chunks.length}`}</Status>
+        <Status>{`delay ${delayMs} ms per chunk, first after ${FIRST_CHUNK_DELAY_MS} ms`}</Status>
+      </Controls>
+      {/* The list follows the end of the text until the user drags it. A new run follows again. */}
+      <View layout={{ flex: 1, paddingHorizontal: 16 }}>
+        <MarkdownStream
+          key={state.kind === 'idle' ? 0 : state.run}
+          session={session}
+          theme={THEME}
+          streaming={active}
+          options={options}
+          plugins={EDGE_PLUGINS}
+          definitionLists
+          updateStrategy="raf"
+          virtualize
+          virtualization={FOLLOW_END}
+        />
+      </View>
+    </View>
   )
 }
 

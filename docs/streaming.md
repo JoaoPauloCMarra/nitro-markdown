@@ -56,6 +56,20 @@ the controller methods keep working. `getSession()` never returns `null`. Text
 streamed before the replay is not carried over: on Fast Refresh the streamed
 text is lost.
 
+## Follow the end, as a chat does
+
+To keep the newest text in view while it arrives, render the stream in a list that follows its end:
+
+```tsx
+<View layout={{ flex: 1 }}>
+  <MarkdownStream session={session} streaming virtualize virtualization={{ followEnd: true }} />
+</View>
+```
+
+- The list scrolls with the text until the user drags it. Then it stays where the user put it.
+- To follow again, for example for the next answer, mount the stream again with a new `key`.
+- `virtualize` makes the stream fill its parent and scroll, so give the parent a height (`flex: 1`).
+
 ## How incremental parsing works
 
 `MarkdownStream` avoids full-buffer re-parsing only for the two safe fast paths:

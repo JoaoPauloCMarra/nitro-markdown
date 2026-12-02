@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import * as renderer_ from "nitro-ui-renderer";
 import { Markdown, type MarkdownPlugin } from "../markdown";
 import type { MarkdownNode } from "../headless";
 import { MarkdownError } from "../errors";
@@ -262,6 +263,38 @@ describe("Markdown plugin pipeline", () => {
         "virtualized render input",
         { sourceOffsets: false },
       );
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["anchors a row after the last block with followEnd", { followEnd: true }, { type: "end", key: "end", alignment: 1 }, 1],
+    ["sets no anchor without followEnd", {}, undefined, 0],
+  ])("%s", (_name, virtualization, anchorItem, endRows) => {
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation();
+    const createListDataSource = renderer_.createListDataSource as unknown as jest.Mock;
+    createListDataSource.mockClear();
+
+    try {
+      let renderer: ReactTestRenderer | undefined;
+      act(() => {
+        renderer = create(
+          createElement(Markdown, { virtualize: true, virtualization, children: "a followed stream" }),
+        );
+      });
+
+      const list = renderer!.root.findByType("List" as never);
+      expect(list.props.anchorItem).toEqual(anchorItem);
+      const source = createListDataSource.mock.results.at(-1)!.value as { replaceData: jest.Mock };
+      const rows = source.replaceData.mock.calls.at(-1)![0] as { type: string }[];
+      expect(rows.filter((row) => row.type === "end")).toHaveLength(endRows);
+      expect(rows.at(-1)!.type).toBe(endRows === 1 ? "end" : "block");
+      // A row type with no comparator counts as changed in every snapshot.
+      const config = createListDataSource.mock.calls.at(-1)![0] as {
+        isContentEqualByType: { end: () => boolean };
+      };
+      expect(config.isContentEqualByType.end()).toBe(true);
     } finally {
       consoleErrorSpy.mockRestore();
     }

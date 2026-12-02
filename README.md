@@ -95,6 +95,7 @@ export function StreamingMessage({ subscribe }: Props) {
 - `MarkdownStream` collects the updates of one frame and renders them together.
 - With `streaming`, a last block that has not finished arriving (a table row, an image line, an open `$$` block) is held back. Open inline syntax such as `**bold` shows as the finished text will.
 - Set `streaming` to `false` when the stream ends.
+- `virtualize virtualization={{ followEnd: true }}` keeps the newest text in view, as a chat does, until the user drags the list.
 - A failed update calls `onError(error, "parse")` and keeps the last valid render.
 - Session ranges are JavaScript UTF-16 units. An index inside a surrogate pair fails with `invalid_range`.
 

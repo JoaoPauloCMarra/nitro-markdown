@@ -80,9 +80,23 @@ export type AstTransform = (ast: MarkdownNode) => MarkdownNode;
 export type MarkdownVirtualizationOptions = Pick<
   ListProps<{ block: MarkdownNode }>,
   "estimatedItemSize" | "contentPadding" | "showsVerticalScrollIndicator"
->;
+> & {
+  /**
+   * Keeps the end of the document in view while it grows, as a chat does.
+   * The list stops following when the user drags it. Defaults to false.
+   */
+  followEnd?: boolean;
+};
 
-type BlockItems = { block: MarkdownNode };
+type BlockItems = { block: MarkdownNode; end: null };
+
+// The row after the last block. Its key never changes, so the list follows it
+// until the user drags; an anchor on the last block would change with each block.
+const END_ROW = { key: "end", type: "end", data: null } as const;
+const END_ANCHOR = { type: "end", key: "end", alignment: 1 } as const;
+// The end row has no content, so a new snapshot never rebinds it.
+const isSameEnd = (): boolean => true;
+const renderEndRow = () => <View layout={{ height: 1 }} />;
 
 export type MarkdownPlugin = {
   /**
@@ -608,16 +622,18 @@ const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, f
   // (StrictMode, Fast Refresh) never reuses a released source.
   const [source, setSource] = useState<ListDataSource<BlockItems> | null>(null);
   useEffect(() => {
-    const created = createListDataSource<BlockItems>({ isContentEqualByType: { block: isSameBlock } });
+    const created = createListDataSource<BlockItems>({
+      isContentEqualByType: { block: isSameBlock, end: isSameEnd },
+    });
     setSource(created);
     return () => created.release();
   }, []);
 
+  const followEnd = options?.followEnd ?? false;
   useEffect(() => {
-    source?.replaceData(
-      blocks.map((node, index) => ({ key: `${node.type}:${index}`, type: "block", data: node })),
-    );
-  }, [blocks, source]);
+    const rows = blocks.map((node, index) => ({ key: `${node.type}:${index}`, type: "block" as const, data: node }));
+    source?.replaceData(followEnd ? [...rows, END_ROW] : rows);
+  }, [blocks, source, followEnd]);
 
   // A row is a separate React root, so the context must be provided again inside it.
   const renderers = useMemo(
@@ -629,6 +645,7 @@ const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, f
           </FootnoteNoteContext.Provider>
         </MarkdownContext.Provider>
       ),
+      end: renderEndRow,
     }),
     [contextValue, footnoteNote],
   );
@@ -639,6 +656,7 @@ const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, f
       dataSource={source}
       renderers={renderers}
       layout={{ flex: 1 }}
+      {...(followEnd ? { anchorItem: END_ANCHOR } : {})}
       showsVerticalScrollIndicator={options?.showsVerticalScrollIndicator ?? false}
       {...(options?.estimatedItemSize === undefined ? {} : { estimatedItemSize: options.estimatedItemSize })}
       {...(options?.contentPadding ? { contentPadding: options.contentPadding } : {})}
