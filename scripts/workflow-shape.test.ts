@@ -124,6 +124,40 @@ describe("workflow shape", () => {
   });
 });
 
+describe("speed and reliability", () => {
+  test("every job has a timeout, so a hung step does not hold a runner for six hours", () => {
+    for (const workflow of [ci, publish]) {
+      for (const [, job] of allJobs(workflow)) {
+        expect((job as { "timeout-minutes"?: number })["timeout-minutes"]).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("a new push cancels the older run of a pull request, never a run on main", () => {
+    const concurrency = (ci as unknown as { concurrency: Record<string, string> }).concurrency;
+    expect(concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
+  });
+
+  test("apt runs only when the image lacks the C++ tools", () => {
+    for (const workflow of [ci, publish]) {
+      for (const [, job] of allJobs(workflow)) {
+        for (const step of stepsOf(job)) {
+          if (step.run?.includes("apt-get install")) {
+            expect(step.run).toContain("command -v clang");
+          }
+        }
+      }
+    }
+  });
+
+  test("the C++ tests compile on every core, and the plain run is optimized", () => {
+    const script = readText("../packages/nitro-markdown/scripts/test-cpp.cjs");
+    expect(script.includes("--parallel ${buildJobs}")).toBe(true);
+    // Unoptimized, the tests at the 10 MiB cap took 75 of the 109 seconds of the gate.
+    expect(script.includes('-DCMAKE_CXX_FLAGS="-O1"')).toBe(true);
+  });
+});
+
 describe("dependency cache", () => {
   test("ci restores the Bun cache keyed on runner OS and bun.lock before install", () => {
     const steps = allJobs(ci).flatMap(([, job]) => stepsOf(job));

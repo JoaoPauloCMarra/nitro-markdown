@@ -8,6 +8,7 @@ import {
   View,
   processColor,
   type Animator,
+  type LinearGradientBackground,
   type ViewProps,
   type ViewRef,
 } from 'nitro-ui-renderer'
@@ -74,7 +75,7 @@ export function useTap(onTap: () => void): TapGestureRecognizer {
   }, [onTap])
 }
 
-const PILL_LAYOUT = { paddingVertical: 9, paddingHorizontal: 14, borderWidth: 1 } as const
+const PILL_LAYOUT = { paddingVertical: 10, paddingHorizontal: 15 } as const
 
 /**
  * A tap that answers the finger: the view dips and springs back, then the
@@ -137,11 +138,10 @@ export function Hint({ children }: { children: string }) {
   )
 }
 
-export function Hairline() {
-  return <View layout={{ height: 1 }} style={{ background: 'rgba(59, 63, 140, 0.7)' }} />
-}
-
-/** An outlined pill. The active pill of a group is filled. */
+/**
+ * A pill. The light fill is for the one action that starts the demo and for
+ * the selected pill of a group; every other pill is a quiet indigo.
+ */
 export function Button({ title, onPress, active = false }: { title: string; onPress: () => void; active?: boolean }) {
   const { ref, tap } = usePress(onPress)
   return (
@@ -149,13 +149,9 @@ export function Button({ title, onPress, active = false }: { title: string; onPr
       ref={ref}
       gestureRecognizers={[tap]}
       layout={PILL_LAYOUT}
-      style={{
-        background: active ? palette.periwinkle : palette.ink,
-        borderColor: active ? palette.periwinkle : palette.royal,
-        cornerRadius: 18,
-      }}
+      style={{ background: active ? palette.periwinkle : palette.royal, cornerRadius: 19 }}
     >
-      <Text color={active ? palette.ink : palette.periwinkle} fontSize={12} fontWeight="semibold">
+      <Text color={active ? palette.ink : palette.text} fontSize={12} fontWeight="semibold">
         {title.toUpperCase()}
       </Text>
     </View>
@@ -180,8 +176,8 @@ export function Status({ children }: { children: string }) {
   const value = space < 0 ? '' : children.slice(space + 1)
   return (
     <View layout={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-      <Label layout={{ width: 96 }}>{label}</Label>
-      <Text color={palette.text} fontSize={15} fontWeight="semibold" textAlign="end" layout={{ flex: 1 }}>
+      <Label layout={{ width: 64 }}>{label}</Label>
+      <Text color={palette.text} fontSize={14} fontWeight="semibold" textAlign="end" layout={{ flex: 1 }}>
         {value}
       </Text>
     </View>
@@ -250,6 +246,12 @@ const Blob = memo(function Blob({ color, left, top, to, seconds, glow }: BlobPro
   )
 })
 
+const GROUND_FADE: LinearGradientBackground = {
+  type: 'linear-gradient',
+  colors: ['rgba(21, 23, 53, 0)', 'rgba(21, 23, 53, 0.25)', palette.ink],
+  locations: [0, 0.6, 1],
+}
+
 /** The lights behind the title bar of a demo. */
 export const BAR_LIGHTS: readonly BlobProps[] = [
   { color: palette.royal, left: '10%', top: 130, glow: 90, to: { x: 110, y: -70, opacity: 0.65 }, seconds: 11 },
@@ -272,10 +274,13 @@ export const HERO_LIGHTS: readonly BlobProps[] = [
 export function MeshField({
   children,
   lights,
+  fade,
   layout,
 }: {
   children: ReactNode
   lights: readonly BlobProps[]
+  /** `ground`: the lower edge fades into the ground. `veil`: an even veil, for a field that a sheet covers. */
+  fade: 'ground' | 'veil'
   layout?: ViewProps['layout']
 }) {
   return (
@@ -286,13 +291,7 @@ export function MeshField({
       <View
         isUserInteractionEnabled={false}
         layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-        style={{
-          background: {
-            type: 'linear-gradient',
-            colors: ['rgba(21, 23, 53, 0)', 'rgba(21, 23, 53, 0.25)', palette.ink],
-            locations: [0, 0.6, 1],
-          },
-        }}
+        style={{ background: fade === 'ground' ? GROUND_FADE : 'rgba(21, 23, 53, 0.3)' }}
       />
       <View layout={layout}>{children}</View>
     </View>
@@ -310,14 +309,33 @@ export function Screen({ children, header }: { children: ReactNode; header?: Rea
   )
 }
 
+
+/** The controls and the readout of a demo, on a raised card. */
 export function Controls({ children }: { children: ReactNode }) {
   return (
-    <View layout={{ gap: 12, paddingHorizontal: 16 }}>
+    <View
+      layout={{ gap: 12, marginHorizontal: 16, marginTop: 16, padding: 14 }}
+      style={{ background: palette.navy, cornerRadius: 20 }}
+    >
       {children}
-      <Hairline />
     </View>
   )
 }
+
+/** The ground of a demo: it comes up over the lit title bar with round top corners. */
+export function Sheet({ children }: { children: ReactNode }) {
+  return (
+    <View
+      layout={{ flex: 1, marginTop: -SHEET_OVERLAP, overflow: 'hidden' }}
+      style={{ background: palette.ink, cornerRadius: 28, maskedCorners: ['topLeft', 'topRight'] }}
+    >
+      {children}
+    </View>
+  )
+}
+
+/** How far the sheet of a demo comes up over the title bar. The bar keeps this much room under its text. */
+export const SHEET_OVERLAP = 28
 
 export function PillRow({ children }: { children: ReactNode }) {
   return <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>

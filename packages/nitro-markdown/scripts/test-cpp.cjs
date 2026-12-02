@@ -2,6 +2,7 @@
 
 const { execSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { rimrafSync } = require("rimraf");
 const { runProcess } = require("../../../scripts/process-runner.js");
@@ -347,13 +348,20 @@ async function main() {
   const perfFlags = runPerf
     ? "-DCMAKE_BUILD_TYPE=Release -DNITRO_MARKDOWN_PERF_ASSERTS=ON"
     : "";
+  // The plain run has tests at the 10 MiB input cap. Without optimization they
+  // take most of the run. `-O1` keeps asserts on; the sanitizer, coverage and
+  // perf runs set their own flags.
+  const optimizeFlags =
+    !instrumentation && !runPerf && !isWindows
+      ? '-DCMAKE_C_FLAGS="-O1" -DCMAKE_CXX_FLAGS="-O1"'
+      : "";
   const nitroCoreInclude = path.join(
     path.dirname(require.resolve("nitro-core/package.json", { paths: [packageRoot] })),
     "native",
     "cpp",
     "include",
   );
-  const cmakeConfigCommand = `cmake ${cmakeGenerator} ${instrumentationFlags} ${perfFlags} -DNITRO_CORE_INCLUDE=${shellQuote(nitroCoreInclude)} "${testsDir}"`.trim();
+  const cmakeConfigCommand = `cmake ${cmakeGenerator} ${instrumentationFlags} ${perfFlags} ${optimizeFlags} -DNITRO_CORE_INCLUDE=${shellQuote(nitroCoreInclude)} "${testsDir}"`.trim();
 
   if (!(await execCommand(cmakeConfigCommand, { cwd: buildDir }))) {
     log("CMake configuration failed", "red");
@@ -361,9 +369,11 @@ async function main() {
   }
 
   log("Building test executable...");
+  // One compile job per core. Without this a Makefile build compiles one file at a time.
+  const buildJobs = Math.max(1, os.availableParallelism());
   const cmakeBuildCommand = runPerf
-    ? "cmake --build . --target MD4CParserTest --config Release"
-    : "cmake --build . --target MD4CParserTest";
+    ? `cmake --build . --target MD4CParserTest --config Release --parallel ${buildJobs}`
+    : `cmake --build . --target MD4CParserTest --parallel ${buildJobs}`;
 
   if (!(await execCommand(cmakeBuildCommand, { cwd: buildDir }))) {
     log("Build failed", "red");

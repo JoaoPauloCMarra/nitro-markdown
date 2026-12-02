@@ -17,12 +17,14 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A new push replaces the older run of a pull request. A run on main always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux-preflight:
     name: Linux release gate
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -49,8 +51,12 @@ jobs:
 
       - name: Install C++ coverage tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang llvm
+          if command -v clang > /dev/null && command -v llvm-profdata > /dev/null && command -v llvm-cov > /dev/null; then
+            echo "clang and the LLVM coverage tools are in the image."
+          else
+            sudo apt-get update
+            sudo apt-get install -y clang llvm
+          fi
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
