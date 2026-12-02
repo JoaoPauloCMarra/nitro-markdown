@@ -65,8 +65,9 @@ internal class MarkdownMathSpan private constructor(
   }
 
   companion object {
-    /** A formula larger than this shows as its source: its line would not fit a layout. */
-    private const val MAX_SIZE_PX = 16384f
+    /** A formula larger than this in dp shows as its source. iOS uses the same limits in points. */
+    private const val MAX_WIDTH_DP = 16384f
+    private const val MAX_HEIGHT_DP = 2048f
 
     // A stream draws the same formulas again on every update. TeX that does not
     // parse is kept too, so it is not parsed again each time.
@@ -83,7 +84,12 @@ internal class MarkdownMathSpan private constructor(
       val list = result.getOrNull() ?: return null
       val renderer = RaTeXRenderer(list, fontSizePx, RaTeXFontLoader::getTypeface)
       val sizes = floatArrayOf(renderer.widthPx, renderer.heightPx, renderer.depthPx)
-      if (sizes.any { !it.isFinite() || it < 0f || it > MAX_SIZE_PX }) return null
+      val density = AndroidHost.context.resources.displayMetrics.density
+      if (sizes.any { !it.isFinite() || it < 0f } || renderer.widthPx > MAX_WIDTH_DP * density ||
+        renderer.totalHeightPx > MAX_HEIGHT_DP * density
+      ) {
+        return null
+      }
       return MarkdownMathSpan(renderer, !display, line)
     }
   }

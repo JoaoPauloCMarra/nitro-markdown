@@ -243,6 +243,15 @@ private fun typeface(run: MarkdownTextRun): Typeface {
  */
 private class MarkdownLabel(context: Context, private val mathLine: MathLineWidth) : TextView(context) {
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    // NitroUI measures a view at its current frame before the first frame is
+    // set: width 0. TextView would then put one character on each line, which
+    // takes 26 s for 100,000 characters.
+    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+      MeasureSpec.getSize(widthMeasureSpec) == 0
+    ) {
+      setMeasuredDimension(0, 0)
+      return
+    }
     // A measure with no width limit keeps the last line width: the layout engine
     // asks both ways in one pass, and a formula must not rescale each time.
     if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {

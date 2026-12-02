@@ -32,8 +32,9 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `virtualize` renders top-level blocks in a native NitroUI `List` that fills its parent and scrolls.
 - Tables fill the available width. Each column starts at the width of its longest word and on iOS never shrinks below it, so words do not break inside cells. The estimate counts the bold header text and custom `styles.table_cell.layout` padding. When the columns do not fit, the table scrolls horizontally on iOS. On Android the table fits its width and long words can break, because NitroUI `ScrollView` cannot scroll sideways yet.
 - `MarkdownTextView` throws a JS error for a run with a non-finite `fontSize` or `fontWeight`, or a `color` that is not `0xRRGGBBAA`, on iOS and Android.
-- On iOS the text draws in a plain view, not a `UITextView`. A `UITextView` is used only for selectable text and for text taller than 4096 points. On the iPhone 17 Pro simulator the first render of the 8 KB sample document went from 244 ms to 67 ms.
+- On iOS the text draws in a plain view, not a `UITextView`. A `UITextView` is used only for selectable text and for text taller than 4096 points.
 - A re-render with the same text does not set the native text again.
+- Android: a very long text (100,000 characters) no longer blocks the UI for tens of seconds on its first layout.
 - A formula larger than 2048 points on iOS or 16384 pixels on Android, and TeX that does not parse, show as source text. Source longer than 2000 characters is cut.
 - Table column widths count a formula as one word of about its drawn symbols.
 - Android: a formula wider than its line fits again after the width changes (rotation).

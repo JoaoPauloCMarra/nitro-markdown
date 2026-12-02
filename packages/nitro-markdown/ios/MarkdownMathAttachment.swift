@@ -16,7 +16,9 @@ final class MarkdownMathAttachment: NSTextAttachment {
     guard let list = MarkdownMathAttachment.displayList(key, tex, display, color) else { return nil }
     let renderer = RaTeXRenderer(displayList: list, fontSize: fontSize)
     let sizes = [renderer.width, renderer.height, renderer.depth]
-    guard sizes.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= Self.maxSize }) else { return nil }
+    guard sizes.allSatisfy({ $0.isFinite && $0 >= 0 }), renderer.width <= Self.maxWidth,
+      renderer.totalHeight <= Self.maxHeight
+    else { return nil }
     self.renderer = renderer
     depth = max(renderer.depth, minDepth)
     imageKey = "\(fontSize)|\(minDepth)|\(key)"
@@ -53,8 +55,11 @@ final class MarkdownMathAttachment: NSTextAttachment {
     return image
   }
 
-  /// A formula larger than this in points shows as its source: its bitmap would not fit in memory.
-  private static let maxSize: CGFloat = 2048
+  /// A formula larger than this in points shows as its source. A wide formula
+  /// scales down to its line; a tall one would need a bitmap that does not fit
+  /// in memory. Android uses the same limits in dp.
+  private static let maxWidth: CGFloat = 16384
+  private static let maxHeight: CGFloat = 2048
 
   private final class Parsed {
     let list: DisplayList?

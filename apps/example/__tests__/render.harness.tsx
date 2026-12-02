@@ -119,6 +119,24 @@ const HOSTILE_TEX = [
   '\\href{javascript:alert(1)}{x}',
 ]
 
+describe('long text', () => {
+  it('lays out two 100,000 character texts in a scroll view in bounded time', async () => {
+    const ref = createRef<ViewRef>()
+    const runs = runsFor('a'.repeat(100_000))
+    const start = performance.now()
+    await render(
+      <ScrollView>
+        <ScrollViewContent ref={ref as never} layout={{ width: 300 }}>
+          <MarkdownTextView runs={runs} lineHeight={24} />
+          <MarkdownTextView runs={runs} lineHeight={24} />
+        </ScrollViewContent>
+      </ScrollView>,
+    )
+    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(10_000))
+    expect(performance.now() - start).toBeLessThan(15_000)
+  })
+})
+
 describe('Math', () => {
   it('keeps the line height for a small formula and grows it for a tall one', async () => {
     const small = createRef<FramedView>()
