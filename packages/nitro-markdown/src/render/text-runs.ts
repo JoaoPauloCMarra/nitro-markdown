@@ -104,6 +104,20 @@ const sameAttributes = (a: MarkdownTextRun, b: TextAttributes, link: number): bo
   a.underline === b.underline &&
   a.background === b.background;
 
+/** True when two run lists draw the same text. */
+export const sameRuns = (a: readonly MarkdownTextRun[], b: readonly MarkdownTextRun[]): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) {
+    const left = a[index]!;
+    const right = b[index]!;
+    if (left.text !== right.text || left.math !== right.math || !sameAttributes(left, right, right.link)) {
+      return false;
+    }
+  }
+  return true;
+};
+
 const pushText = (
   ctx: FlattenContext,
   text: string,

@@ -17,6 +17,7 @@ import android.text.style.StrikethroughSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
+import android.content.Context
 import android.view.View
 import android.widget.TextView
 import com.margelo.nitro.core.Callback
@@ -89,7 +90,14 @@ private constructor(
         null
       }
       // One placeholder character stands under a formula.
-      builder.append(if (formula != null) "￼" else run.text)
+      builder.append(
+        when {
+          formula != null -> "￼"
+          // TeX that does not parse shows as its source, cut to a readable length.
+          isMath && run.text.length > MAX_TEX_SOURCE_CHARS -> run.text.take(MAX_TEX_SOURCE_CHARS) + "…"
+          else -> run.text
+        },
+      )
       val end = builder.length
       if (start == end) continue
       val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -126,8 +134,10 @@ private constructor(
     // TextView line spacing skips the last line, so a span sets every line.
     if (lineHeight.isFinite() && lineHeight > 0 && builder.isNotEmpty()) {
       // Android scales large sizes less than small ones, so the line height
-      // takes the scale of the largest font in the text, not its own.
-      val largest = runs.maxOf { it.fontSize }
+      // takes the scale of the largest text font, not its own. A formula is a
+      // size step larger than its text, so it does not count.
+      val largest = runs.filter { it.math == MarkdownMathMode.NONE }.maxOfOrNull { it.fontSize }
+        ?: runs.maxOf { it.fontSize }
       val textScale = sp(largest) / (largest * metrics.density)
       builder.setSpan(
         FixedLineHeightSpan((lineHeight * metrics.density * textScale).roundToInt()),
@@ -138,8 +148,9 @@ private constructor(
     }
     mathLine.widestFormula = widestFormula
     label.text = builder
-    // This also sets a movement method, so it goes before the link one.
-    label.setTextIsSelectable(selectable)
+    // This sets the text again and a movement method, so it runs only on a
+    // change and before the link one.
+    if (label.isTextSelectable != selectable) label.setTextIsSelectable(selectable)
     // A movement method makes the TextView clickable, so it would take taps from
     // parent views. Set it only when a link can handle them, as iOS does.
     if (onLinkPress != null && runs.any { it.link >= 0 }) {
@@ -159,17 +170,20 @@ private constructor(
 
   companion object : HybridMarkdownTextViewSpec.Companion {
     override fun constructor(): HybridMarkdownTextView {
-      val label = TextView(AndroidHost.context)
+      val mathLine = MathLineWidth()
+      val label = MarkdownLabel(AndroidHost.context, mathLine)
       label.setTextColor(Color.BLACK)
       label.includeFontPadding = false
       label.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
       label.highlightColor = Color.TRANSPARENT
-      val mathLine = MathLineWidth()
-      val state = ViewState(label, measureText(label, mathLine))
+      val state = ViewState(label, measureText(label))
       return HybridMarkdownTextView(label, state, mathLine)
     }
   }
 }
+
+/** Longer TeX that does not parse is cut: nobody reads it, and long text is slow to lay out. */
+private const val MAX_TEX_SOURCE_CHARS = 2000
 
 /** Gives each line exactly [height] pixels, scaling ascent and descent alike. */
 private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {
@@ -223,17 +237,32 @@ private fun typeface(run: MarkdownTextRun): Typeface {
   }
 }
 
-private fun measureText(label: TextView, mathLine: MathLineWidth): LayoutNode.Measure =
+/**
+ * Tells its formulas the line width before each text layout. Every measure goes
+ * through here: the layout engine's callback and NitroUI's own view pass.
+ */
+private class MarkdownLabel(context: Context, private val mathLine: MathLineWidth) : TextView(context) {
+  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    // A measure with no width limit keeps the last line width: the layout engine
+    // asks both ways in one pass, and a formula must not rescale each time.
+    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+      val available = (MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight)
+        .coerceAtLeast(1)
+      if (available != mathLine.available) {
+        val narrowest = minOf(available, mathLine.available)
+        mathLine.available = available
+        // TextView keeps a formula's measured size, so a formula that the width
+        // change rescales needs a new text layout.
+        if (mathLine.widestFormula > narrowest) text = text
+      }
+    }
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+  }
+}
+
+private fun measureText(label: TextView): LayoutNode.Measure =
   LayoutNode.Measure { width, widthMode, height, heightMode ->
     val density = label.resources.displayMetrics.density
-    val available = if (widthMode == 0) Int.MAX_VALUE else ceil(width * density).toInt().coerceAtLeast(0)
-    if (available != mathLine.available) {
-      val narrowest = minOf(available, mathLine.available)
-      mathLine.available = available
-      // TextView keeps a formula's measured size, so a formula that the width
-      // change rescales needs a new text layout.
-      if (mathLine.widestFormula > narrowest) label.text = label.text
-    }
     // The layout engine adds padding itself, so measure the text alone.
     val left = label.paddingLeft
     val top = label.paddingTop

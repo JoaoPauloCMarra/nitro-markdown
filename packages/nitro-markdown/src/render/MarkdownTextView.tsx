@@ -4,6 +4,7 @@ import {
   type MarkdownTextAlign,
   type MarkdownTextRun,
 } from "../specs/MarkdownTextView.nitro";
+import { sameRuns } from "./text-runs";
 
 export type MarkdownTextViewProps = Omit<SharedViewProps, "children"> & {
   runs: MarkdownTextRun[];
@@ -24,6 +25,8 @@ declare module "nitro-ui-renderer" {
   }
 }
 
+const lastRuns = new WeakMap<MarkdownTextViewHybrid, MarkdownTextRun[]>();
+
 /** One native text view that draws styled runs: the text of a paragraph, heading or cell. */
 export const MarkdownTextView = registerView(
   "NitroMarkdownText",
@@ -31,6 +34,11 @@ export const MarkdownTextView = registerView(
   {
     ...viewPropsSetters,
     runs(view, value) {
+      // A re-render of the same content builds equal runs again. Setting them
+      // makes the native view lay out and draw its text again.
+      const previous = lastRuns.get(view);
+      if (previous && sameRuns(previous, value)) return;
+      lastRuns.set(view, value);
       view.runs = value;
     },
     lineHeight(view, value) {

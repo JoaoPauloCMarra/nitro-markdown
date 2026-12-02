@@ -7,8 +7,10 @@ import {
   MarkdownTextView,
   baseTextAttributes,
   defaultMarkdownTheme,
+  displayMathBlock,
   flattenInline,
   parseMarkdown,
+  parseMarkdownWithOptions,
   pressLink,
   useMarkdownSession,
   type MarkdownSessionController,
@@ -80,6 +82,110 @@ describe('MarkdownTextView', () => {
     expect(() => view.afterUpdate()).toThrow('color')
     view.runs = runs
     view.afterUpdate()
+  })
+})
+
+const mathRunsFor = (markdown: string): MarkdownTextRun[] =>
+  flattenInline(
+    parseMarkdownWithOptions(markdown, { math: true }).children?.[0]?.children ?? [],
+    baseTextAttributes(defaultMarkdownTheme),
+    defaultMarkdownTheme,
+    undefined,
+  ).runs
+
+const frameOf = (ref: { current: FramedView | null }) => ref.current?.getFrame() ?? { width: 0, height: 0 }
+
+// Input that a TeX engine can choke on. Each one must draw or show its source.
+const HOSTILE_TEX = [
+  '\\',
+  '\\frac{a}{',
+  '}{',
+  '\\frac{1}{'.repeat(500) + 'x' + '}'.repeat(500),
+  '{'.repeat(500) + 'x' + '}'.repeat(500),
+  '\\newcommand{\\a}{\\a}\\a',
+  '\\def\\a{\\a\\a}\\a',
+  `\\begin{matrix}${'1 \\\\ '.repeat(300)}1\\end{matrix}`,
+  `\\begin{matrix}${'1 \\\\ '.repeat(3000)}1\\end{matrix}`,
+  'x^{'.repeat(200) + 'y' + '}'.repeat(200),
+  '\\rule{99999em}{99999em}',
+  '\\hspace{1000000em} x',
+  '\\kern-99999em x',
+  '\\sqrt{'.repeat(100) + 'x' + '}'.repeat(100),
+  '\\left(' + 'a'.repeat(100_000) + '\\right)',
+  '\\text{\u0000\uFFFC\u202E}',
+  '\\unknowncommand{x}',
+  '\\color{notacolor} x',
+  '\\includegraphics{/etc/passwd}',
+  '\\href{javascript:alert(1)}{x}',
+]
+
+describe('Math', () => {
+  it('keeps the line height for a small formula and grows it for a tall one', async () => {
+    const small = createRef<FramedView>()
+    const tall = createRef<FramedView>()
+    await render(
+      <View layout={{ width: 300 }}>
+        <MarkdownTextView ref={small as never} runs={mathRunsFor('Area $x$ here')} lineHeight={24} />
+        <MarkdownTextView
+          ref={tall as never}
+          runs={mathRunsFor('Tall $\\dfrac{1}{1 + \\dfrac{1}{1 + \\dfrac{1}{x}}}$ here')}
+          lineHeight={24}
+        />
+      </View>,
+    )
+    await waitFor(() => expect(heightOf(tall)).toBeGreaterThan(60))
+    expect(heightOf(small)).toBe(24)
+  })
+
+  it('scales a display formula down to the width of its container', async () => {
+    const ref = createRef<FramedView>()
+    const wide = `\\sum_{k=1}^{n} k^2 = ${Array.from({ length: 30 }, (_, i) => `${i}^2`).join(' + ')}`
+    await render(
+      <View layout={{ width: 300, alignItems: 'flex-start' }}>
+        <MarkdownTextView
+          ref={ref as never}
+          runs={displayMathBlock(wide, baseTextAttributes(defaultMarkdownTheme)).runs}
+        />
+      </View>,
+    )
+    await waitFor(() => expect(frameOf(ref).height).toBeGreaterThan(0))
+    // Android rounds the width up to a whole pixel.
+    expect(frameOf(ref).width).toBeLessThan(301)
+    expect(frameOf(ref).width).toBeGreaterThan(290)
+  })
+
+  it('survives hostile TeX inline and as display math', async () => {
+    const ref = createRef<ViewRef>()
+    const attributes = baseTextAttributes(defaultMarkdownTheme)
+    await render(
+      <ScrollView>
+        <ScrollViewContent ref={ref as never} layout={{ width: 300 }}>
+          {HOSTILE_TEX.map((tex, index) => (
+            <View key={index}>
+              <MarkdownTextView
+                runs={[{ ...attributes, text: tex, link: -1, math: 'inline' }]}
+                lineHeight={24}
+              />
+              <MarkdownTextView runs={displayMathBlock(tex, attributes).runs} />
+            </View>
+          ))}
+        </ScrollViewContent>
+      </ScrollView>,
+    )
+    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(HOSTILE_TEX.length * 24))
+  })
+
+  it('renders a document of formulas and takes the selectable prop', async () => {
+    const ref = createRef<ViewRef>()
+    await render(
+      <View ref={ref} layout={{ width: 300 }}>
+        <Markdown options={{ gfm: true, math: true }}>
+          {'# $E = mc^2$\n\n| a | b |\n| - | - |\n| $\\pi r^2$ | $a + b + c + d$ |\n\n```ts\nconst x = 1\n```\n\n$$\\frac{a}{b}$$'}
+        </Markdown>
+        <MarkdownTextView runs={runsFor('selectable text')} lineHeight={24} selectable />
+      </View>,
+    )
+    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(150))
   })
 })
 

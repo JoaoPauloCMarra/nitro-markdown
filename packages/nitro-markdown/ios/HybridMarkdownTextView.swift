@@ -3,9 +3,10 @@ internal import NitroUIRenderer
 internal import NitroLayout
 internal import UIKit
 
-/// Holds the text for the layout engine's C measure callback. It measures with the
-/// same TextKit 1 stack that draws, so a measured height never drops the last line.
-final class MarkdownTextMeasureBox {
+/// The text of one view and the TextKit 1 stack that measures and draws it. The
+/// layout engine's C measure callback and the canvas share it, so the text is
+/// laid out once and a measured height never drops the last line.
+final class MarkdownTextLayout {
   let storage = NSTextStorage()
   let layoutManager = NSLayoutManager()
   let container = NSTextContainer(size: .zero)
@@ -21,6 +22,7 @@ final class MarkdownTextMeasureBox {
     set { storage.setAttributedString(newValue) }
   }
 
+  /// An unlimited height: TextKit drops a line that does not fit the container.
   func measure(width: CGFloat) -> CGSize {
     container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
     layoutManager.ensureLayout(for: container)
@@ -28,23 +30,93 @@ final class MarkdownTextMeasureBox {
   }
 }
 
+/// Draws the text itself. A UITextView costs about 0.5 ms to create and fill,
+/// and a document has hundreds of text views.
+final class MarkdownTextCanvas: UIView {
+  /// A taller view would need a bitmap that does not fit in memory.
+  private static let maxDrawnHeight: CGFloat = 4096
+
+  let layout: MarkdownTextLayout
+  var insets: UIEdgeInsets = .zero { didSet { setNeedsLayout() } }
+  var selectable = false { didSet { setNeedsLayout() } }
+  /// Exists only while the text is selectable or too tall to draw here: it
+  /// selects text and draws in tiles.
+  private var textView: UITextView?
+
+  init(layout: MarkdownTextLayout) {
+    self.layout = layout
+    super.init(frame: .zero)
+    isOpaque = false
+    backgroundColor = .clear
+    contentMode = .redraw
+    isAccessibilityElement = true
+    accessibilityTraits = .staticText
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  var textWidth: CGFloat { max(0, bounds.width - insets.left - insets.right) }
+
+  func textChanged() {
+    textView?.attributedText = layout.text
+    setNeedsDisplay()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard selectable || bounds.height > Self.maxDrawnHeight else {
+      if textView != nil { setNeedsDisplay() }
+      textView?.removeFromSuperview()
+      textView = nil
+      return
+    }
+    let textView = textView ?? makeTextView()
+    textView.isSelectable = selectable
+    textView.textContainerInset = insets
+    textView.frame = bounds
+  }
+
+  private func makeTextView() -> UITextView {
+    let textView = UITextView(usingTextLayoutManager: false)
+    textView.isEditable = false
+    textView.isScrollEnabled = false
+    textView.backgroundColor = .clear
+    textView.textContainer.lineFragmentPadding = 0
+    textView.attributedText = layout.text
+    addSubview(textView)
+    self.textView = textView
+    setNeedsDisplay()
+    return textView
+  }
+
+  override func draw(_ rect: CGRect) {
+    guard textView == nil else { return }
+    // The measure callback can leave another width in the container.
+    _ = layout.measure(width: textWidth)
+    let glyphs = layout.layoutManager.glyphRange(for: layout.container)
+    let origin = CGPoint(x: insets.left, y: insets.top)
+    layout.layoutManager.drawBackground(forGlyphRange: glyphs, at: origin)
+    layout.layoutManager.drawGlyphs(forGlyphRange: glyphs, at: origin)
+  }
+}
+
 /// One paragraph of styled runs, drawn by TextKit 1 so link taps can be hit-tested.
 final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   typealias AllowedChildrenType = Never
 
-  let view: UITextView
+  let view: MarkdownTextCanvas
   let layoutNode = LayoutNode()
   var parentReference: (any HybridViewSpec)?
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
 
-  private let measureBox = MarkdownTextMeasureBox()
+  private let layout: MarkdownTextLayout
   private let tap = UITapGestureRecognizer()
   private var needsTextUpdate = true
 
   var runs: [MarkdownTextRun] = [] { didSet { needsTextUpdate = true } }
   var lineHeight: Double = 0 { didSet { needsTextUpdate = true } }
   var textAlign: MarkdownTextAlign = .left { didSet { needsTextUpdate = true } }
-  var selectable: Bool = false { didSet { view.isSelectable = selectable } }
+  var selectable: Bool = false { didSet { view.selectable = selectable } }
   var accessibilityText: String = "" { didSet { updateAccessibility() } }
   var onLinkPress: (any Callback<(Double), Void>)? {
     didSet {
@@ -54,26 +126,17 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   }
 
   override init() throws {
-    let textView = UITextView(usingTextLayoutManager: false)
-    textView.isEditable = false
-    textView.isSelectable = false
-    textView.isScrollEnabled = false
-    textView.backgroundColor = .clear
-    textView.textContainerInset = .zero
-    textView.textContainer.lineFragmentPadding = 0
-    textView.textContainer.widthTracksTextView = false
-    textView.textContainer.heightTracksTextView = false
-    textView.isAccessibilityElement = true
-    textView.accessibilityTraits = .staticText
-    view = textView
+    let layout = MarkdownTextLayout()
+    self.layout = layout
+    view = MarkdownTextCanvas(layout: layout)
     try super.init()
-    let pointer = Unmanaged.passUnretained(measureBox).toOpaque()
+    let pointer = Unmanaged.passUnretained(layout).toOpaque()
     NLSetMeasureCallback(layoutNode.ref, pointer) { pointer, width, widthMode, height, heightMode in
       guard let pointer else { return NLSize(width: 0, height: 0) }
-      let box = Unmanaged<MarkdownTextMeasureBox>.fromOpaque(pointer).takeUnretainedValue()
+      let layout = Unmanaged<MarkdownTextLayout>.fromOpaque(pointer).takeUnretainedValue()
       // The layout engine adds padding itself, so measure the text alone.
       let available = widthMode == NLMeasureUndefined ? CGFloat.greatestFiniteMagnitude : CGFloat(width)
-      let rect = box.measure(width: available)
+      let rect = layout.measure(width: available)
       var measuredWidth = Float(ceil(rect.width))
       var measuredHeight = Float(ceil(rect.height))
       if widthMode == NLMeasureExactly { measuredWidth = width } else if widthMode == NLMeasureAtMost { measuredWidth = min(measuredWidth, width) }
@@ -82,35 +145,32 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     }
     tap.isEnabled = false
     tap.addTarget(self, action: #selector(handleTap(_:)))
-    textView.addGestureRecognizer(tap)
+    view.addGestureRecognizer(tap)
   }
 
   @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
     guard let onLinkPress else { return }
-    let layoutManager = view.layoutManager
     var point = recognizer.location(in: view)
-    point.x -= view.textContainerInset.left
-    point.y -= view.textContainerInset.top
-    let glyph = layoutManager.glyphIndex(for: point, in: view.textContainer)
-    let rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: view.textContainer)
+    point.x -= view.insets.left
+    point.y -= view.insets.top
+    _ = layout.measure(width: view.textWidth)
+    let layoutManager = layout.layoutManager
+    let glyph = layoutManager.glyphIndex(for: point, in: layout.container)
+    let rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: layout.container)
     guard rect.contains(point) else { return }
     let index = layoutManager.characterIndexForGlyph(at: glyph)
-    guard index < view.textStorage.length,
-      let link = view.textStorage.attribute(.nitroMarkdownLink, at: index, effectiveRange: nil) as? Int
+    guard index < layout.storage.length,
+      let link = layout.storage.attribute(.nitroMarkdownLink, at: index, effectiveRange: nil) as? Int
     else { return }
     try? onLinkPress.callSync(Double(link))
   }
 
   func setFrame(frame: Frame) throws {
     let insets = NLGetInsets(layoutNode.ref)
-    view.textContainerInset = UIEdgeInsets(
+    view.insets = UIEdgeInsets(
       top: CGFloat(insets.top), left: CGFloat(insets.left),
       bottom: CGFloat(insets.bottom), right: CGFloat(insets.right))
     view.bounds.size = CGSize(width: frame.width, height: frame.height)
-    // An unlimited height: TextKit drops a line that does not fit the container.
-    view.textContainer.size = CGSize(
-      width: max(0, CGFloat(frame.width) - CGFloat(insets.left + insets.right)),
-      height: .greatestFiniteMagnitude)
     view.center = CGPoint(x: frame.x + frame.width / 2, y: frame.y + frame.height / 2)
   }
 
@@ -142,20 +202,23 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       } else {
         // TeX that does not parse shows as its source.
         attributes[.font] = UIFont.monospacedSystemFont(ofSize: Self.scaled(run.fontSize), weight: .regular)
-        result.append(NSAttributedString(string: run.text, attributes: attributes))
+        let source = run.text.utf16.count > Self.maxTexSourceCharacters
+          ? String(run.text.prefix(Self.maxTexSourceCharacters)) + "…" : run.text
+        result.append(NSAttributedString(string: source, attributes: attributes))
       }
     }
-    measureBox.text = result
-    view.attributedText = result
+    layout.text = result
+    view.textChanged()
     updateAccessibility()
     NLMarkDirty(layoutNode.ref)
     needsTextUpdate = false
   }
 
   private func updateAccessibility() {
-    view.accessibilityLabel = accessibilityText.isEmpty ? measureBox.text.string : accessibilityText
+    view.accessibilityLabel = accessibilityText.isEmpty ? layout.text.string : accessibilityText
     view.accessibilityTraits = onLinkPress != nil && runs.contains(where: { $0.link >= 0 }) ? [.staticText, .link] : .staticText
   }
+
 
   private static func attributes(
     _ run: MarkdownTextRun, _ paragraph: NSParagraphStyle, _ lineHeight: Double
@@ -189,6 +252,9 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     }
     return attributes
   }
+
+  /// Longer TeX that does not parse is cut: nobody reads it, and long text is slow to lay out.
+  private static let maxTexSourceCharacters = 2000
 
   /// A size in points at the user's text size setting. A change of the setting
   /// applies when the text is next set: a native view cannot ask NitroUI for a
@@ -248,6 +314,7 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       alpha: CGFloat(rgba & 0xff) / 255)
   }
 }
+
 
 extension NSAttributedString.Key {
   static let nitroMarkdownLink = NSAttributedString.Key("nitroMarkdownLink")

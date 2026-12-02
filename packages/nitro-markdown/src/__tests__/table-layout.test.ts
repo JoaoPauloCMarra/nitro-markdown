@@ -13,6 +13,17 @@ const cell = (content: string): MarkdownNode => ({
 });
 
 describe("estimateWordWidths", () => {
+  it("counts a formula as one word of about its drawn symbols", () => {
+    const mathCell = (tex: string): MarkdownNode => ({
+      type: "table_cell",
+      children: [{ type: "math_inline", content: `$${tex}$` }],
+    });
+    // A formula does not wrap at its spaces: 7 symbols, not the longest 1-letter word.
+    expect(estimateWordWidths([], [[mathCell("a + b + c + d")]], 1, 10, 0)).toEqual([70]);
+    // A control word draws as one symbol: 1, not the 6 characters of the source.
+    expect(estimateWordWidths([], [[mathCell("\\alpha")]], 1, 10, 0)).toEqual([10]);
+  });
+
   it("sizes each column to its longest word, not its longest cell", () => {
     const headers = [cell("Status"), cell("Description")];
     const rows = [[cell("ok"), cell("a b c d e f g h i j k l m n o p")]];

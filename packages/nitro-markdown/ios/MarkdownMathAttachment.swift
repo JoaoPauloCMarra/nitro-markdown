@@ -6,13 +6,20 @@ final class MarkdownMathAttachment: NSTextAttachment {
   private let renderer: RaTeXRenderer
   /// At least the depth of the text font, so a line with only a formula keeps the text baseline.
   private let depth: CGFloat
-  private var drawn: (size: CGSize, image: UIImage)?
+  /// Names this formula at this size in the image cache.
+  private let imageKey: String
 
-  /// Nil when the TeX does not parse; the caller then shows the source.
+  /// Nil when the TeX does not parse or the formula is too large to draw; the
+  /// caller then shows the source.
   init?(tex: String, display: Bool, fontSize: CGFloat, minDepth: CGFloat, rgba: UInt32, color: UIColor) {
-    guard let list = MarkdownMathAttachment.displayList(tex, display, rgba, color) else { return nil }
-    renderer = RaTeXRenderer(displayList: list, fontSize: fontSize)
+    let key = "\(display ? "d" : "i")\(rgba)|\(tex)"
+    guard let list = MarkdownMathAttachment.displayList(key, tex, display, color) else { return nil }
+    let renderer = RaTeXRenderer(displayList: list, fontSize: fontSize)
+    let sizes = [renderer.width, renderer.height, renderer.depth]
+    guard sizes.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= Self.maxSize }) else { return nil }
+    self.renderer = renderer
     depth = max(renderer.depth, minDepth)
+    imageKey = "\(fontSize)|\(minDepth)|\(key)"
     super.init(data: nil, ofType: nil)
   }
 
@@ -35,34 +42,44 @@ final class MarkdownMathAttachment: NSTextAttachment {
   ) -> UIImage? {
     let size = imageBounds.size
     guard size.width > 0, size.height > 0, renderer.totalHeight > 0 else { return nil }
-    if let drawn, drawn.size == size { return drawn.image }
+    let key = "\(size.width)x\(size.height)|\(imageKey)" as NSString
+    if let image = Self.images.object(forKey: key) { return image }
     let scale = size.height / (renderer.height + depth)
     let image = UIGraphicsImageRenderer(size: size).image { context in
       context.cgContext.scaleBy(x: scale, y: scale)
       renderer.draw(in: context.cgContext)
     }
-    drawn = (size, image)
+    Self.images.setObject(image, forKey: key)
     return image
   }
+
+  /// A formula larger than this in points shows as its source: its bitmap would not fit in memory.
+  private static let maxSize: CGFloat = 2048
 
   private final class Parsed {
     let list: DisplayList?
     init(_ list: DisplayList?) { self.list = list }
   }
 
-  // A stream draws the same formulas again on every update. Failed parses are
-  // kept too, so bad TeX is not parsed again each time.
+  // A stream sets the same formulas again on every update, each time with a new
+  // attachment, so both caches belong to the type. Failed parses are kept too,
+  // so bad TeX is not parsed again each time.
   private static let parsed: NSCache<NSString, Parsed> = {
     let cache = NSCache<NSString, Parsed>()
     cache.countLimit = 256
     return cache
   }()
 
-  private static func displayList(_ tex: String, _ display: Bool, _ rgba: UInt32, _ color: UIColor) -> DisplayList? {
-    let key = "\(display ? "d" : "i")\(rgba)|\(tex)" as NSString
-    if let hit = parsed.object(forKey: key) { return hit.list }
+  private static let images: NSCache<NSString, UIImage> = {
+    let cache = NSCache<NSString, UIImage>()
+    cache.countLimit = 128
+    return cache
+  }()
+
+  private static func displayList(_ key: String, _ tex: String, _ display: Bool, _ color: UIColor) -> DisplayList? {
+    if let hit = parsed.object(forKey: key as NSString) { return hit.list }
     let list = try? RaTeXEngine.shared.parse(tex, displayMode: display, color: color)
-    parsed.setObject(Parsed(list), forKey: key)
+    parsed.setObject(Parsed(list), forKey: key as NSString)
     return list
   }
 }

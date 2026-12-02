@@ -208,68 +208,108 @@ function StreamPanel({ chunks }: { chunks: readonly string[] }) {
   )
 }
 
-type BenchResult = { parseMs: number; parsePerDocMs: number; renderMs: number; rerenderMs: number }
-
+// Reports at the frame after each commit, so the time holds native layout too:
+// on Android the layout pass runs after the commit returns.
 function RenderProbe({ onCommit, children }: { onCommit: () => void; children: ReactNode }) {
   useLayoutEffect(() => {
-    onCommit()
+    const frame = requestAnimationFrame(onCommit)
+    return () => cancelAnimationFrame(frame)
   })
   return <>{children}</>
 }
 
-const BENCH_RUNS = 20
+const PARSE_RUNS = 20
+const RENDER_RUNS = 10
+
+// 40 paragraphs with 2 inline formulas each, and 20 display formulas.
+const MATH_BENCH_DOC = Array.from(
+  { length: 20 },
+  (_, i) => `Row ${i}: the area is $\\pi r_{${i}}^2$ and the root is $x_{${i}} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.
+
+Then $e^{i\\pi} + ${i} = 0$ and $\\sum_{k=1}^{${i + 2}} k^2$ in a second paragraph.
+
+$$\\int_{0}^{${i + 1}} x^2\\,dx = \\frac{${i + 1}^3}{3}$$`,
+).join('\n\n')
+
+const BENCH_CASES = {
+  doc: { doc: COMPLEX_MARKDOWN, math: true },
+  math: { doc: MATH_BENCH_DOC, math: true },
+  'math off': { doc: MATH_BENCH_DOC, math: false },
+} as const
+
+type BenchCase = keyof typeof BENCH_CASES
+
+/** One bench: mount the document, then append a paragraph, `RENDER_RUNS` times. */
+type BenchState =
+  | { kind: 'idle' }
+  | { kind: 'mount'; id: BenchCase; run: number }
+  | { kind: 'append'; id: BenchCase; run: number }
+
+const quantile = (values: number[], q: number) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
+}
 
 export function BenchScreen() {
-  const [result, setResult] = useState<BenchResult | null>(null)
-  const [phase, setPhase] = useState<'idle' | 'render' | 'rerender'>('idle')
+  const [state, setState] = useState<BenchState>({ kind: 'idle' })
+  const [summary, setSummary] = useState('bench idle')
   const startRef = useRef(0)
-  const parseRef = useRef({ parseMs: 0, parsePerDocMs: 0 })
-  const renderMsRef = useRef(0)
-  const [doc, setDoc] = useState('')
+  const samples = useRef({ parseMs: 0, mount: [] as number[], append: [] as number[] })
 
-  const run = useCallback(() => {
+  const run = useCallback((id: BenchCase) => {
+    const { doc, math } = BENCH_CASES[id]
     const t0 = performance.now()
-    for (let i = 0; i < BENCH_RUNS; i += 1) parseMarkdownWithOptions(COMPLEX_MARKDOWN, { ...PARSER_OPTIONS, sourceOffsets: false })
-    const parseMs = performance.now() - t0
-    parseRef.current = { parseMs, parsePerDocMs: parseMs / BENCH_RUNS }
-    setResult(null)
-    setDoc('')
+    for (let i = 0; i < PARSE_RUNS; i += 1) parseMarkdownWithOptions(doc, { gfm: true, math, sourceOffsets: false })
+    samples.current = { parseMs: (performance.now() - t0) / PARSE_RUNS, mount: [], append: [] }
+    setSummary(`bench ${id} running`)
     startRef.current = performance.now()
-    setPhase('render')
-    setDoc(COMPLEX_MARKDOWN)
+    setState({ kind: 'mount', id, run: 0 })
   }, [])
 
+  // Each commit ends one timed step and starts the next one.
   const onCommit = useCallback(() => {
-    if (phase === 'render' && doc === COMPLEX_MARKDOWN) {
-      renderMsRef.current = performance.now() - startRef.current
+    if (state.kind === 'idle') return
+    const elapsed = performance.now() - startRef.current
+    const { mount, append } = samples.current
+    if (state.kind === 'mount') {
+      mount.push(elapsed)
       startRef.current = performance.now()
-      setPhase('rerender')
-      setDoc(`${COMPLEX_MARKDOWN}\n\nOne more paragraph appended.`)
-    } else if (phase === 'rerender' && doc !== COMPLEX_MARKDOWN) {
-      const rerenderMs = performance.now() - startRef.current
-      setPhase('idle')
-      setResult({ ...parseRef.current, renderMs: renderMsRef.current, rerenderMs })
+      setState({ kind: 'append', id: state.id, run: state.run })
+      return
     }
-  }, [phase, doc])
+    append.push(elapsed)
+    if (state.run + 1 < RENDER_RUNS) {
+      startRef.current = performance.now()
+      setState({ kind: 'mount', id: state.id, run: state.run + 1 })
+      return
+    }
+    const ms = (value: number) => value.toFixed(1)
+    setSummary(
+      `bench ${state.id} parse_ms=${samples.current.parseMs.toFixed(2)} mount_cold=${ms(mount[0] ?? 0)} mount_p50=${ms(quantile(mount.slice(1), 0.5))} mount_p90=${ms(quantile(mount.slice(1), 0.9))} append_p50=${ms(quantile(append, 0.5))} append_p90=${ms(quantile(append, 0.9))}`,
+    )
+    setState({ kind: 'idle' })
+  }, [state])
 
-  const summary = result
-    ? `bench parse_avg_ms=${result.parsePerDocMs.toFixed(2)} first_render_ms=${result.renderMs.toFixed(1)} append_rerender_ms=${result.rerenderMs.toFixed(1)}`
-    : `bench ${phase}`
+  const active = state.kind === 'idle' ? null : BENCH_CASES[state.id]
   return (
     <Screen
       header={
-        <View layout={{ flexDirection: 'row', gap: 8, padding: 16, alignItems: 'center' }}>
-          <Button title="Run bench" onPress={run} />
-          <View layout={{ flex: 1 }}>
-            <Status>{summary}</Status>
+        <View layout={{ gap: 8, padding: 16 }}>
+          <View layout={{ flexDirection: 'row', gap: 8 }}>
+            {(Object.keys(BENCH_CASES) as BenchCase[]).map((id) => (
+              <Button key={id} title={`Bench ${id}`} onPress={() => run(id)} />
+            ))}
           </View>
+          <Status>{summary}</Status>
         </View>
       }
     >
-      <Status>{`doc chars=${COMPLEX_MARKDOWN.length} blocks=${parseMarkdown(COMPLEX_MARKDOWN).children?.length ?? 0}`}</Status>
-      {doc ? (
-        <RenderProbe onCommit={onCommit}>
-          <Markdown options={PARSER_OPTIONS}>{doc}</Markdown>
+      {active && state.kind !== 'idle' ? (
+        // A new key per run mounts the document from nothing.
+        <RenderProbe key={state.run} onCommit={onCommit}>
+          <Markdown options={{ gfm: true, math: active.math }}>
+            {state.kind === 'mount' ? active.doc : `${active.doc}\n\nOne more paragraph appended.`}
+          </Markdown>
         </RenderProbe>
       ) : null}
     </Screen>

@@ -1,4 +1,5 @@
 import type { MarkdownNode } from "../../headless";
+import { normalizeInlineMathContent } from "../../utils/math-content";
 import { readTextContent } from "../../utils/text-content";
 
 export const COLUMN_MEASUREMENT_PADDING = 8;
@@ -95,8 +96,23 @@ export const estimateColumnWidths = (
 
 const MAX_WORD_CHARS = 20;
 
+const hasMath = (node: MarkdownNode): boolean =>
+  node.type === "math_inline" || (node.children?.some(hasMath) ?? false);
+
+/** A formula draws as one piece that cannot wrap; a control word is about one symbol. */
+const mathSymbols = (tex: string): number =>
+  normalizeInlineMathContent(tex)
+    .replace(/\\[a-zA-Z]+/g, "x")
+    .replace(/[\s{}^_\\]/g, "").length;
+
 const longestWordChars = (node: MarkdownNode | undefined): number => {
   if (!node) return 0;
+  if (node.type === "math_inline") {
+    return Math.min(mathSymbols(node.content ?? readTextContent(node)), MAX_WORD_CHARS);
+  }
+  if (hasMath(node)) {
+    return Math.max(0, ...(node.children ?? []).map(longestWordChars));
+  }
   let longest = 0;
   for (const word of readTextContent(node).split(/\s+/)) {
     longest = Math.max(longest, Math.min(word.length, MAX_WORD_CHARS));

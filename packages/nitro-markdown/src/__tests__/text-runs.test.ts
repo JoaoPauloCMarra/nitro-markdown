@@ -1,7 +1,7 @@
 import "./setup";
 import { describe, expect, it } from "bun:test";
 import type { MarkdownNode } from "../headless";
-import { applyTextStyle, baseTextAttributes, displayMathBlock, flattenInline } from "../render/text-runs";
+import { applyTextStyle, baseTextAttributes, displayMathBlock, flattenInline, sameRuns } from "../render/text-runs";
 import { defaultMarkdownTheme } from "../theme";
 
 const theme = defaultMarkdownTheme;
@@ -71,6 +71,18 @@ describe("flattenInline", () => {
     const block = flatten([{ type: "code_inline", content: "x()" }]);
     expect(block.runs[0]).toEqual(expect.objectContaining({ text: "x()", monospace: true }));
     expect(block.runs[0]?.background).not.toBe(0);
+  });
+});
+
+describe("sameRuns", () => {
+  it("is true for runs rebuilt from the same content and false for any changed field", () => {
+    const nodes: MarkdownNode[] = [text("a "), { type: "math_inline", content: "$x$" }, text(" b")];
+    const first = flatten(nodes).runs;
+    expect(sameRuns(first, flatten(nodes).runs)).toBe(true);
+    expect(sameRuns(first, first.slice(0, 2))).toBe(false);
+    for (const change of [{ text: "c" }, { color: 1 }, { link: 3 }, { math: "display" as const }, { italic: true }]) {
+      expect(sameRuns(first, [{ ...first[0]!, ...change }, ...first.slice(1)])).toBe(false);
+    }
   });
 });
 

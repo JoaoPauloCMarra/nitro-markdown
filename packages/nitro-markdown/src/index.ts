@@ -102,6 +102,7 @@ export {
   applyTextStyle,
   baseTextAttributes,
   flattenInline,
+  displayMathBlock,
   plainTextBlock,
 } from "./render/text-runs";
 export type { TextAttributes, TextBlock } from "./render/text-runs";
