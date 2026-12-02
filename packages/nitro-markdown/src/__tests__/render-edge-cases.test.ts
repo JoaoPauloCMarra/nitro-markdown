@@ -156,6 +156,44 @@ describe("lists", () => {
   });
 });
 
+describe("extensions", () => {
+  it("renders the footnote section with a numbered, smaller note", async () => {
+    const renderer = await render([
+      paragraph(text("Fact"), { type: "footnote_reference", content: "a", start: 1 }),
+      {
+        type: "footnote_section",
+        children: [{ type: "footnote_definition", start: 1, title: "a", children: [text("The source.")] }],
+      },
+    ]);
+    expect(allText(renderer)).toEqual(["Fact1", "1.", "The source."]);
+    const note = textViews(renderer)[2]!;
+    expect(runsOf(note)[0]?.fontSize).toBe(14);
+  });
+
+  it("renders a definition list with a bold term and indented definitions", async () => {
+    const list = [paragraph(text("Term"), { type: "soft_break" }, text(": One"), { type: "line_break" }, text(": Two"))];
+    // Off by default: chat text can have a line that starts with a colon.
+    expect(allText(await render(list))).toEqual(["Term : One\n: Two"]);
+    const renderer = await render(list, { definitionLists: true });
+    expect(allText(renderer)).toEqual(["Term", "One", "Two"]);
+    expect(runsOf(textViews(renderer)[0]!)[0]?.fontWeight).toBe(700);
+    expect(views(renderer, (layout) => layout.marginLeft === 24)).toHaveLength(2);
+  });
+
+  it("hides the id of a heading", async () => {
+    const renderer = await render([{ type: "heading", level: 2, children: [text("Install {#install}")] }]);
+    expect(allText(renderer)).toEqual(["Install"]);
+  });
+
+  it("puts the marker of a right-to-left list item at the right", async () => {
+    const renderer = await render([
+      { type: "list", ordered: false, children: [item(text("عنصر")), item(text("item"))] },
+    ]);
+    const rows = views(renderer, (layout) => layout.alignItems === "flex-start");
+    expect(rows.map((row) => row.props.layout.flexDirection)).toEqual(["row-reverse", "row"]);
+  });
+});
+
 describe("text direction", () => {
   it("starts right-to-left text at the right edge and keeps code at the left", async () => {
     const renderer = await render([
@@ -176,7 +214,7 @@ describe("HTML", () => {
   it("renders nothing for a comment and breaks the line at <br>", async () => {
     const renderer = await render([
       { type: "html_block", content: "<!-- hidden -->\n" },
-      paragraph(text("a"), { type: "html_inline", content: "<!-- note -->" }, text("b<br>c")),
+      paragraph(text("a"), { type: "html_inline", content: "<!-- note -->" }, text("b"), { type: "html_inline", content: "<br>" }, text("c")),
       { type: "html_block", content: "<div>shown</div>\n" },
     ]);
     expect(allText(renderer)).toEqual(["ab\nc", "<div>shown</div>"]);

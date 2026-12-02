@@ -242,6 +242,13 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       // TextKit puts the extra line height above the glyphs; raise them toward the middle.
       attributes[.baselineOffset] = (lineHeight - font.lineHeight) / 4
     }
+    // Raised and lowered text moves on the line; the fixed line height stays.
+    let lineOffset = (attributes[.baselineOffset] as? CGFloat) ?? 0
+    switch run.baseline {
+    case .superscript: attributes[.baselineOffset] = lineOffset + font.pointSize * Self.superscriptRise
+    case .subscript: attributes[.baselineOffset] = lineOffset - font.pointSize * Self.subscriptDrop
+    case .normal: break
+    }
     if run.strikethrough { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
     if run.underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
     if run.background != 0, let background = UInt32(exactly: run.background) {
@@ -255,6 +262,9 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
 
   /// Longer TeX that does not parse is cut: nobody reads it, and long text is slow to lay out.
   private static let maxTexSourceCharacters = 2000
+  // Fractions of the size of the raised or lowered text.
+  private static let superscriptRise: CGFloat = 0.45
+  private static let subscriptDrop: CGFloat = 0.2
 
   /// A size in points at the user's text size setting. A change of the setting
   /// applies when the text is next set: a native view cannot ask NitroUI for a

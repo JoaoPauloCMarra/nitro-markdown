@@ -12,7 +12,7 @@ import {
   type NodeStyleOverrides,
   type ParserOptions,
 } from 'nitro-markdown'
-import { ALL_EDGE_CASES, EDGE_SECTIONS } from './edge-cases'
+import { ALL_EDGE_CASES, EDGE_PLUGINS, EDGE_SECTIONS } from './edge-cases'
 import { COMPLEX_MARKDOWN, CUSTOM_RENDER_COMPONENTS, EDGE_CASE_MARKDOWN } from './markdown-test-data'
 import { Button, Screen, Status, colors } from './ui'
 
@@ -212,7 +212,14 @@ export function EdgeScreen() {
       ) : (
         // A new key per section starts each one at the top.
         <Screen key={id}>
-          <Markdown options={options} highlightCode onParseComplete={onParseComplete} onLinkPress={onLinkPress}>
+          <Markdown
+            options={options}
+            plugins={EDGE_PLUGINS}
+            definitionLists
+            highlightCode
+            onParseComplete={onParseComplete}
+            onLinkPress={onLinkPress}
+          >
             {section.markdown}
           </Markdown>
         </Screen>
@@ -255,7 +262,14 @@ function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly st
         </View>
       }
     >
-      <MarkdownStream session={session} streaming={state.running} options={options} updateStrategy="raf" />
+      <MarkdownStream
+        session={session}
+        streaming={state.running}
+        options={options}
+        plugins={EDGE_PLUGINS}
+        definitionLists
+        updateStrategy="raf"
+      />
     </Screen>
   )
 }

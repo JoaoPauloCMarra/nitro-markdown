@@ -147,6 +147,12 @@ std::string flattenNodeText(const std::shared_ptr<MarkdownNode>& node) {
                 case NodeType::TableRow:
                     value = frame.childrenText + "\n";
                     break;
+                case NodeType::FootnoteReference:
+                    value = "[" + current->content.value_or("") + "]";
+                    break;
+                case NodeType::FootnoteDefinition:
+                    value = "[" + current->title.value_or("") + "] " + trimCopy(frame.childrenText) + "\n";
+                    break;
                 case NodeType::TableCell:
                     value = frame.childrenText + " | ";
                     break;

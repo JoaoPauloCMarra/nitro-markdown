@@ -270,6 +270,12 @@ export type MarkdownProps = {
    * Optional configuration for the table renderer.
    */
   tableOptions?: TableOptions;
+  /**
+   * Draws a line that is followed by lines that start with `: ` as a
+   * definition list: a bold term and indented definitions. Defaults to false,
+   * because chat and log text can have such lines.
+   */
+  definitionLists?: boolean;
   imageOptions?: UrlSafetyOptions;
   /**
    * Enable built-in syntax highlighting for code blocks.
@@ -304,6 +310,7 @@ export const Markdown: FC<MarkdownProps> = ({
   virtualizationMinBlocks = 40,
   virtualization,
   tableOptions,
+  definitionLists,
   imageOptions,
   highlightCode,
   errorText = "Error parsing markdown",
@@ -499,6 +506,7 @@ export const Markdown: FC<MarkdownProps> = ({
       ...(nodeStyles ? { styles: nodeStyles } : {}),
       ...(onLinkPress ? { onLinkPress } : {}),
       ...(tableOptions ? { tableOptions } : {}),
+      ...(definitionLists ? { definitionLists } : {}),
       ...(imageOptions ? { imageOptions } : {}),
       ...(highlightCode === undefined ? {} : { highlightCode }),
     }),
@@ -509,6 +517,7 @@ export const Markdown: FC<MarkdownProps> = ({
       stylingStrategy,
       onLinkPress,
       tableOptions,
+      definitionLists,
       imageOptions,
       highlightCode,
       reportRenderError,

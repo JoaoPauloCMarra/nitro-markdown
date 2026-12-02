@@ -53,7 +53,17 @@ export type MarkdownNodeType =
   | "math_inline"
   | "math_block"
   | "html_block"
-  | "html_inline";
+  | "html_inline"
+  | "highlight"
+  | "insert"
+  | "superscript"
+  | "subscript"
+  /** A leaf: `content` is the label and `start` the number of the footnote. */
+  | "footnote_reference"
+  /** The footnotes that the text refers to, at the end of the document. */
+  | "footnote_section"
+  /** One footnote: `start` is its number and `title` its label. */
+  | "footnote_definition";
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type TableCellAlign = "left" | "center" | "right";

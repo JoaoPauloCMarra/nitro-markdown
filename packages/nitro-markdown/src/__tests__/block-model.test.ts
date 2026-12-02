@@ -6,8 +6,11 @@ import {
   isImageLink,
   isLooseItem,
   isMediaNode,
+  leadingText,
   orderedMarkerWidth,
   readAlert,
+  readDefinitionList,
+  stripHeadingId,
 } from "../render/block-model";
 
 const text = (content: string): MarkdownNode => ({ type: "text", content });
@@ -76,6 +79,49 @@ describe("isLooseItem", () => {
     expect(isLooseItem({ type: "list_item", children: [paragraph(text("a"))] })).toBe(true);
     expect(isLooseItem({ type: "list_item", children: [text("a")] })).toBe(false);
     expect(isLooseItem({ type: "list_item" })).toBe(false);
+  });
+});
+
+describe("readDefinitionList", () => {
+  const soft: MarkdownNode = { type: "soft_break" };
+
+  it("reads a term, its definitions and a continuation line", () => {
+    const list = readDefinitionList(
+      paragraph(text("Term"), soft, text(": First "), { type: "bold", children: [text("b")] }, soft, text("more"), soft, text(":\tSecond")),
+    );
+    expect(list?.term).toEqual([text("Term")]);
+    expect(list?.definitions).toEqual([
+      [text("First "), { type: "bold", children: [text("b")] }, soft, text("more")],
+      [text("Second")],
+    ]);
+  });
+
+  it("is null for a plain paragraph, a first line with the marker and a marker with no space", () => {
+    expect(readDefinitionList(paragraph(text("One line")))).toBeNull();
+    expect(readDefinitionList(paragraph(text("a"), soft, text("b"), soft, text(": late")))).toBeNull();
+    expect(readDefinitionList(paragraph(text(": no term"), soft, text(": x")))).toBeNull();
+    expect(readDefinitionList(paragraph(text("Time"), soft, text(":30 is late")))).toBeNull();
+    expect(readDefinitionList({ type: "paragraph" })).toBeNull();
+  });
+});
+
+describe("stripHeadingId", () => {
+  it("removes a trailing {#id} and keeps other text", () => {
+    expect(stripHeadingId([text("Title {#intro}")])).toEqual([text("Title")]);
+    expect(stripHeadingId([{ type: "bold", children: [text("B")] }, text(" {#a-b:c.d}")])).toEqual([
+      { type: "bold", children: [text("B")] },
+    ]);
+    const plain = [text("Braces {not an id}")];
+    expect(stripHeadingId(plain)).toBe(plain);
+    expect(stripHeadingId([])).toEqual([]);
+  });
+});
+
+describe("leadingText", () => {
+  it("is the first text of a node", () => {
+    expect(leadingText({ type: "list_item", children: [paragraph({ type: "bold", children: [text("مرحبا")] })] })).toBe("مرحبا");
+    expect(leadingText({ type: "list_item", children: [image] })).toBe("");
+    expect(leadingText({ type: "list_item" })).toBe("");
   });
 });
 

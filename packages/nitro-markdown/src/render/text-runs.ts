@@ -23,6 +23,9 @@ export type TextBlock = {
   text: string;
 };
 
+/** The href that a footnote reference gives to `onLinkPress`, before its label. */
+export const FOOTNOTE_HREF_PREFIX = "#footnote-";
+
 const BLACK = 0x000000ff;
 const NO_BACKGROUND = 0;
 
@@ -49,6 +52,7 @@ export const applyTextStyle = (
     fontWeight: toFontWeight(style.fontWeight, base.fontWeight),
     italic: style.fontStyle === undefined ? base.italic : style.fontStyle === "italic",
     monospace: base.monospace,
+    baseline: base.baseline,
     fontFamily: style.fontFamily ?? base.fontFamily,
     strikethrough:
       decoration === undefined ? base.strikethrough : decoration.includes("line-through"),
@@ -64,6 +68,7 @@ export const baseTextAttributes = (theme: MarkdownTheme): TextAttributes => ({
   fontWeight: 400,
   italic: false,
   monospace: false,
+  baseline: "normal",
   fontFamily: theme.fontFamilies.regular ?? "",
   strikethrough: false,
   underline: false,
@@ -81,20 +86,38 @@ export const INLINE_TYPES: ReadonlySet<MarkdownNode["type"]> = new Set([
   "line_break",
   "html_inline",
   "math_inline",
+  "highlight",
+  "insert",
+  "superscript",
+  "subscript",
+  "footnote_reference",
 ]);
 
 export const isInlineNode = (node: MarkdownNode): boolean => INLINE_TYPES.has(node.type);
 
+// With `options.html` a `<br>` is an HTML node. Without it the parser gives a line break.
 const BREAK_TAG = /^<br\s*\/?>$/i;
-const BREAK_TAGS = /<br\s*\/?>/gi;
+const HTML_TAG = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:\s[^>]*)?>$/;
 
-/**
- * Models write `<br>` for a line break inside a table cell. Markdown renderers that
- * read HTML break the line there, so the text view does too, also when the parser
- * does not read HTML and the tag arrives as text.
- */
-export const breakTagsToNewlines = (text: string): string =>
-  text.includes("<") ? text.replace(BREAK_TAGS, "\n") : text;
+/** The inline HTML tags that style the text between them. Other tags show as source. */
+type InlineTag = "bold" | "italic" | "strike" | "underline" | "mark" | "sub" | "sup" | "code";
+
+const INLINE_TAGS: Readonly<Record<string, InlineTag>> = {
+  b: "bold",
+  strong: "bold",
+  i: "italic",
+  em: "italic",
+  s: "strike",
+  del: "strike",
+  strike: "strike",
+  u: "underline",
+  ins: "underline",
+  mark: "mark",
+  sub: "sub",
+  sup: "sup",
+  code: "code",
+  kbd: "code",
+};
 
 // Hebrew, Arabic and their presentation forms.
 const isRtlCode = (code: number): boolean =>
@@ -128,10 +151,13 @@ type FlattenContext = {
   runs: MarkdownTextRun[];
   links: string[];
   text: string;
+  /** The inline HTML tags that are open, outermost first. */
+  tags: InlineTag[];
 };
 
 const sameAttributes = (a: MarkdownTextRun, b: TextAttributes, link: number): boolean =>
   a.link === link &&
+  a.baseline === b.baseline &&
   a.color === b.color &&
   a.fontSize === b.fontSize &&
   a.fontWeight === b.fontWeight &&
@@ -164,12 +190,83 @@ const pushText = (
 ): void => {
   if (text.length === 0) return;
   ctx.text += text;
+  const drawn = ctx.tags.length > 0 ? applyInlineTags(ctx, attributes) : attributes;
   const previous = ctx.runs[ctx.runs.length - 1];
-  if (previous && previous.math === "none" && sameAttributes(previous, attributes, link)) {
+  if (previous && previous.math === "none" && sameAttributes(previous, drawn, link)) {
     previous.text += text;
     return;
   }
-  ctx.runs.push({ ...attributes, text, link, math: "none" });
+  ctx.runs.push({ ...drawn, text, link, math: "none" });
+};
+
+// Raised and lowered text is three quarters of the size of the text around it.
+const SCRIPT_SIZE_RATIO = 0.75;
+
+const scriptAttributes = (
+  attributes: TextAttributes,
+  baseline: "superscript" | "subscript",
+): TextAttributes =>
+  // Nested scripts do not shrink again: the text must stay readable.
+  attributes.baseline === "normal"
+    ? { ...attributes, baseline, fontSize: attributes.fontSize * SCRIPT_SIZE_RATIO }
+    : { ...attributes, baseline };
+
+const highlightAttributes = (ctx: FlattenContext, attributes: TextAttributes): TextAttributes => ({
+  ...attributes,
+  background: toColor(ctx.theme.colors.highlight, attributes.background),
+});
+
+/** Applies the open inline HTML tags to the text between them. */
+const applyInlineTags = (ctx: FlattenContext, attributes: TextAttributes): TextAttributes => {
+  let result = attributes;
+  for (const tag of ctx.tags) {
+    switch (tag) {
+      case "bold":
+        result = { ...result, fontWeight: 700 };
+        break;
+      case "italic":
+        result = { ...result, italic: true };
+        break;
+      case "strike":
+        result = { ...result, strikethrough: true };
+        break;
+      case "underline":
+        result = { ...result, underline: true };
+        break;
+      case "mark":
+        result = highlightAttributes(ctx, result);
+        break;
+      case "sub":
+        result = scriptAttributes(result, "subscript");
+        break;
+      case "sup":
+        result = scriptAttributes(result, "superscript");
+        break;
+      case "code":
+        result = inlineCodeAttributes(ctx, result);
+        break;
+    }
+  }
+  return result;
+};
+
+/**
+ * Opens or closes an inline HTML tag that styles text. Returns false for a tag
+ * that does not: an unknown tag, or a closing tag with nothing to close.
+ */
+const readInlineTag = (ctx: FlattenContext, html: string): boolean => {
+  const match = HTML_TAG.exec(html);
+  const tag = match ? INLINE_TAGS[match[2]!.toLowerCase()] : undefined;
+  // `<b />` opens nothing: it has no text to style.
+  if (!match || !tag || html.endsWith("/>")) return false;
+  if (match[1] === "") {
+    ctx.tags.push(tag);
+    return true;
+  }
+  const open = ctx.tags.lastIndexOf(tag);
+  if (open < 0) return false;
+  ctx.tags.splice(open, 1);
+  return true;
 };
 
 /** A formula is one run of its own: its text is TeX, so it never merges. */
@@ -220,8 +317,36 @@ const visit = (
   const { styles, theme } = ctx;
   switch (node.type) {
     case "text":
-      pushText(ctx, breakTagsToNewlines(node.content ?? ""), applyTextStyle(attributes, styles?.text), link);
+      pushText(ctx, node.content ?? "", applyTextStyle(attributes, styles?.text), link);
       return;
+    case "highlight":
+      visitChildren(ctx, node, applyTextStyle(highlightAttributes(ctx, attributes), styles?.highlight), link);
+      return;
+    case "insert":
+      visitChildren(ctx, node, applyTextStyle({ ...attributes, underline: true }, styles?.insert), link);
+      return;
+    case "superscript":
+    case "subscript":
+      visitChildren(ctx, node, applyTextStyle(scriptAttributes(attributes, node.type), styles?.[node.type]), link);
+      return;
+    case "footnote_reference": {
+      // A raised number. A press gives `#footnote-<label>` to `onLinkPress`.
+      const label = node.content ?? "";
+      ctx.links.push(`${FOOTNOTE_HREF_PREFIX}${label}`);
+      pushText(
+        ctx,
+        String(node.start ?? label),
+        applyTextStyle(
+          {
+            ...scriptAttributes(attributes, "superscript"),
+            color: toColor(theme.colors.link, attributes.color),
+          },
+          styles?.footnote_reference,
+        ),
+        ctx.links.length - 1,
+      );
+      return;
+    }
     case "image":
       // An image inside a link, a heading or a table cell: its alt text stands for it.
       pushText(ctx, node.alt || node.title || "", attributes, link);
@@ -278,6 +403,7 @@ const visit = (
         pushText(ctx, "\n", applyTextStyle(attributes, styles?.text), link);
         return;
       }
+      if (readInlineTag(ctx, node.content ?? "")) return;
       pushText(
         ctx,
         node.content ?? "",
@@ -313,7 +439,7 @@ export const flattenInline = (
   start = 0,
   end = nodes.length,
 ): TextBlock => {
-  const ctx: FlattenContext = { theme, styles, runs: [], links: [], text: "" };
+  const ctx: FlattenContext = { theme, styles, runs: [], links: [], text: "", tags: [] };
   for (let index = start; index < end; index += 1) {
     visit(ctx, nodes[index]!, attributes, -1);
   }

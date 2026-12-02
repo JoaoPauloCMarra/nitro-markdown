@@ -50,6 +50,7 @@ static bool isMappedBlock(MD_BLOCKTYPE type) noexcept {
         case MD_BLOCK_H:
         case MD_BLOCK_CODE:
         case MD_BLOCK_HTML:
+        case MD_BLOCK_FOOTNOTE_DEF_SECTION:
         case MD_BLOCK_FOOTNOTE_DEF:
         case MD_BLOCK_P:
         case MD_BLOCK_TABLE:
@@ -75,6 +76,11 @@ static bool isMappedSpan(MD_SPANTYPE type) noexcept {
         case MD_SPAN_LATEXMATH:
         case MD_SPAN_LATEXMATH_DISPLAY:
         case MD_SPAN_U:
+        case MD_SPAN_INS:
+        case MD_SPAN_MARK:
+        case MD_SPAN_SUPERSCRIPT:
+        case MD_SPAN_SUBSCRIPT:
+        case MD_SPAN_FOOTNOTE_REF:
             return true;
         default:
             return false;
@@ -107,6 +113,10 @@ public:
     size_t nodeCount = 0;
     // Cells hold no blocks, so they do not nest.
     bool inTableCell = false;
+    // True when the parse does not read HTML, so `<br>` arrives as text.
+    bool breakTags = false;
+    // Images can nest in the alt text of an image.
+    size_t imageDepth = 0;
 
     static void unescapePipes(std::string& text) {
         size_t at = 0;
@@ -172,6 +182,54 @@ public:
         appendWithoutDelimiterEdits(
             out, *rewrittenInput, delimiterEdits, static_cast<size_t>(text - inputText), size, verbatim
         );
+    }
+
+    void appendText(const char* text, size_t size, bool verbatim) {
+        const OFF beg = sourceRange(text, static_cast<MD_SIZE>(size)).first;
+        if (currentText.empty()) {
+            currentTextBeg = beg;
+        }
+        appendInputText(currentText, text, size, verbatim);
+    }
+
+    /** The length of a `<br>`, `<br/>` or `<br />` at the start of `text`; 0 when there is none. */
+    static size_t breakTagLength(const char* text, size_t size) {
+        if (size < 4 || text[0] != '<' || (text[1] | 0x20) != 'b' || (text[2] | 0x20) != 'r') return 0;
+        size_t index = 3;
+        while (index < size && text[index] == ' ') index += 1;
+        if (index < size && text[index] == '/') index += 1;
+        return index < size && text[index] == '>' ? index + 1 : 0;
+    }
+
+    /**
+     * Text of a parse that does not read HTML: a `<br>` is a line break, as models write
+     * it in table cells. An escaped `\<br>` arrives in two pieces and stays text.
+     */
+    void appendTextWithBreakTags(const char* text, size_t size) {
+        // The alt text of an image is plain text: a tag stays as written there.
+        if (imageDepth > 0 || std::memchr(text, '<', size) == nullptr) {
+            appendText(text, size, false);
+            return;
+        }
+        size_t start = 0;
+        size_t index = 0;
+        while (index < size) {
+            const size_t tag = breakTagLength(text + index, size - index);
+            if (tag == 0) {
+                index += 1;
+                continue;
+            }
+            if (index > start) appendText(text + start, index - start, false);
+            flushText();
+            const auto [beg, end] = sourceRange(text + index, static_cast<MD_SIZE>(tag));
+            auto node = makeNode(NodeType::LineBreak);
+            node->beg = beg;
+            node->end = end;
+            nodeStack.top()->addChild(std::move(node));
+            index += tag;
+            start = index;
+        }
+        if (size > start) appendText(text + start, size - start, false);
     }
 
     void noteEnterOffset(MD_OFFSET byteOffset) {
@@ -455,7 +513,21 @@ public:
                 break;
             }
 
-            case MD_BLOCK_FOOTNOTE_DEF:
+            case MD_BLOCK_FOOTNOTE_DEF_SECTION: {
+                impl->pushNode(impl->makeNode(NodeType::FootnoteSection), off);
+                break;
+            }
+
+            case MD_BLOCK_FOOTNOTE_DEF: {
+                // `start` is the number of the footnote, `title` its label.
+                auto* d = static_cast<MD_BLOCK_FOOTNOTE_DEF_DETAIL*>(detail);
+                auto node = impl->makeNode(NodeType::FootnoteDefinition);
+                node->start = static_cast<int>(d->id);
+                node->title = impl->getAttributeText(&d->label);
+                impl->pushNode(node, off);
+                break;
+            }
+
             case MD_BLOCK_P: {
                 impl->pushNode(impl->makeNode(NodeType::Paragraph), off);
                 break;
@@ -577,6 +649,7 @@ public:
                     node->title = impl->getAttributeText(&d->title);
                 }
                 impl->pushNode(node, off);
+                impl->imageDepth += 1;
                 break;
             }
 
@@ -597,6 +670,36 @@ public:
 
             case MD_SPAN_U: {
                 impl->pushNode(impl->makeNode(NodeType::Italic), off);
+                break;
+            }
+
+            case MD_SPAN_INS: {
+                impl->pushNode(impl->makeNode(NodeType::Insert), off);
+                break;
+            }
+
+            case MD_SPAN_MARK: {
+                impl->pushNode(impl->makeNode(NodeType::Highlight), off);
+                break;
+            }
+
+            case MD_SPAN_SUPERSCRIPT: {
+                impl->pushNode(impl->makeNode(NodeType::Superscript), off);
+                break;
+            }
+
+            case MD_SPAN_SUBSCRIPT: {
+                impl->pushNode(impl->makeNode(NodeType::Subscript), off);
+                break;
+            }
+
+            case MD_SPAN_FOOTNOTE_REF: {
+                // A leaf: `content` is the label, `start` the number of the footnote.
+                auto* d = static_cast<MD_SPAN_FOOTNOTE_REF_DETAIL*>(detail);
+                auto node = impl->makeNode(NodeType::FootnoteReference);
+                node->content = impl->getAttributeText(&d->label);
+                node->start = static_cast<int>(d->id);
+                impl->pushNode(node, off);
                 break;
             }
 
@@ -638,6 +741,7 @@ public:
                 break;
 
             case MD_SPAN_IMG:
+                impl->imageDepth -= 1;
                 currentNode->alt = impl->flattenImageAlt(*currentNode);
                 impl->currentText.clear();
                 break;
@@ -714,17 +818,19 @@ public:
             }
 
             case MD_TEXT_NORMAL:
+                if (impl->breakTags) {
+                    impl->appendTextWithBreakTags(text, size);
+                } else {
+                    impl->appendText(text, size, false);
+                }
+                break;
+
             case MD_TEXT_CODE:
             case MD_TEXT_LATEXMATH:
-            default: {
-                const OFF beg = impl->sourceRange(text, size).first;
-                if (impl->currentText.empty()) {
-                    impl->currentTextBeg = beg;
-                }
-                // Code and TeX keep the source; other text prints the escape.
-                impl->appendInputText(impl->currentText, text, size, type != MD_TEXT_NORMAL);
+            default:
+                // Code and TeX keep the source.
+                impl->appendText(text, size, true);
                 break;
-            }
         }
 
         return 0;
@@ -774,6 +880,7 @@ std::shared_ptr<MarkdownNode> MD4CParser::parseWithFlags(
     const size_t inputSize = markdown.size();
     impl.setInput(markdown.c_str(), inputSize, options.sourceOffsets);
     impl.forceCallbackFailure = forceCallbackFailure;
+    impl.breakTags = !options.html;
     const size_t bomBytes =
         inputSize >= 3 && markdown.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
     impl.parseBaseOffset = bomBytes;
@@ -796,6 +903,11 @@ std::shared_ptr<MarkdownNode> MD4CParser::parseWithFlags(
     if (impl.rewrittenInput != nullptr) {
         flags |= MD_FLAG_NITROMD_MATHSENTINEL;
     }
+    if (options.footnotes) flags |= MD_FLAG_FOOTNOTES;
+    if (options.highlight) flags |= MD_FLAG_HIGHLIGHT;
+    if (options.insert) flags |= MD_FLAG_INSERT;
+    if (options.superscript) flags |= MD_FLAG_SUPERSCRIPTS;
+    if (options.subscript) flags |= MD_FLAG_SUBSCRIPTS;
     flags |= extraFlags;
     
     MD_PARSER parser = {

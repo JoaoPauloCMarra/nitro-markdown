@@ -41,6 +41,8 @@ namespace NitroMarkdown { class HybridMarkdownTextViewSpec_cxx; }
 namespace swift { class String; }
 // Forward declaration of `MarkdownMathMode` to properly resolve imports.
 namespace NitroMarkdown { class MarkdownMathMode; }
+// Forward declaration of `MarkdownBaseline` to properly resolve imports.
+namespace NitroMarkdown { class MarkdownBaseline; }
 // Forward declaration of `MarkdownTextRun` to properly resolve imports.
 namespace NitroMarkdown { class MarkdownTextRun; }
 // Forward declaration of `MarkdownTextAlign` to properly resolve imports.

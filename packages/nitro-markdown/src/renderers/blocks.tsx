@@ -299,12 +299,14 @@ type ListItemProps = {
   markerWidth?: number;
   /** An item of a loose list: its paragraphs get space between them. */
   loose?: boolean;
+  /** A right-to-left item: the marker is at the right of the text. */
+  rtl?: boolean;
   attributes: TextAttributes;
   children?: ReactNode;
   nodeStyle?: MarkdownNodeStyle;
 };
 
-export const ListItem: FC<ListItemProps> = ({ marker, markerWidth, loose, attributes, children, nodeStyle }) => {
+export const ListItem: FC<ListItemProps> = ({ marker, markerWidth, loose, rtl, attributes, children, nodeStyle }) => {
   const { theme } = useMarkdownContext();
   const markerBlock = useMemo(
     () => plainTextBlock(marker, { ...attributes, color: toColor(theme.colors.accent, attributes.color) }),
@@ -313,7 +315,7 @@ export const ListItem: FC<ListItemProps> = ({ marker, markerWidth, loose, attrib
   return (
     <View
       layout={blockLayout(
-        { flexDirection: "row", alignItems: "flex-start", marginBottom: theme.spacing.s },
+        { flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start", marginBottom: theme.spacing.s },
         nodeStyle,
       )}
       style={blockStyle(undefined, nodeStyle)}
@@ -322,7 +324,7 @@ export const ListItem: FC<ListItemProps> = ({ marker, markerWidth, loose, attrib
         block={markerBlock}
         lineHeight={lineHeightFor(attributes, undefined)}
         textAlign={markerWidth === undefined ? "center" : "right"}
-        layout={{ minWidth: markerWidth ?? 22, marginRight: theme.spacing.s }}
+        layout={{ minWidth: markerWidth ?? 22, ...(rtl ? { marginLeft: theme.spacing.s } : { marginRight: theme.spacing.s }) }}
       />
       <View layout={itemBodyLayout(theme, loose)}>{children}</View>
     </View>
@@ -335,19 +337,20 @@ const itemBodyLayout = (theme: MarkdownTheme, loose: boolean | undefined): Markd
 type TaskListItemProps = {
   checked: boolean;
   loose?: boolean;
+  rtl?: boolean;
   attributes: TextAttributes;
   children?: ReactNode;
   nodeStyle?: MarkdownNodeStyle;
 };
 
-export const TaskListItem: FC<TaskListItemProps> = ({ checked, loose, attributes, children, nodeStyle }) => {
+export const TaskListItem: FC<TaskListItemProps> = ({ checked, loose, rtl, attributes, children, nodeStyle }) => {
   const { theme } = useMarkdownContext();
   const accent = theme.colors.accent ?? "#2563eb";
   const lineHeight = lineHeightFor(attributes, undefined);
   return (
     <View
       layout={blockLayout(
-        { flexDirection: "row", alignItems: "flex-start", marginBottom: theme.spacing.s },
+        { flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start", marginBottom: theme.spacing.s },
         nodeStyle,
       )}
       style={blockStyle(undefined, nodeStyle)}
@@ -357,7 +360,7 @@ export const TaskListItem: FC<TaskListItemProps> = ({ checked, loose, attributes
           width: CHECKBOX_SIZE,
           height: CHECKBOX_SIZE,
           borderWidth: 2,
-          marginRight: theme.spacing.s,
+          ...(rtl ? { marginLeft: theme.spacing.s } : { marginRight: theme.spacing.s }),
           marginTop: Math.max(0, (lineHeight - CHECKBOX_SIZE) / 2),
           alignItems: "center",
           justifyContent: "center",

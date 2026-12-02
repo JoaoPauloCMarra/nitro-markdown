@@ -4050,7 +4050,7 @@
   },
   {
     "name": "break-tag-is-text",
-    "markdown": "| A |\n| - |\n| line1<br>line2 |\n\none<br/>two",
+    "markdown": "| A |\n| - |\n| line1<br>line2 |\n\none<br/>two<BR />three \\<br> stays and `<br>` too",
     "options": {},
     "expected": {
       "type": "document",
@@ -4090,7 +4090,14 @@
                       "children": [
                         {
                           "type": "text",
-                          "content": "line1<br>line2"
+                          "content": "line1"
+                        },
+                        {
+                          "type": "line_break"
+                        },
+                        {
+                          "type": "text",
+                          "content": "line2"
                         }
                       ]
                     }
@@ -4105,7 +4112,29 @@
           "children": [
             {
               "type": "text",
-              "content": "one<br/>two"
+              "content": "one"
+            },
+            {
+              "type": "line_break"
+            },
+            {
+              "type": "text",
+              "content": "two"
+            },
+            {
+              "type": "line_break"
+            },
+            {
+              "type": "text",
+              "content": "three <br> stays and "
+            },
+            {
+              "type": "code_inline",
+              "content": "<br>"
+            },
+            {
+              "type": "text",
+              "content": " too"
             }
           ]
         }
@@ -4320,6 +4349,752 @@
             {
               "type": "text",
               "content": "a \u0001$ b$ c"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "break-tag-html-on",
+    "markdown": "one<br>two",
+    "options": {
+      "html": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "one"
+            },
+            {
+              "type": "html_inline",
+              "content": "<br>"
+            },
+            {
+              "type": "text",
+              "content": "two"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "break-tag-not-a-tag",
+    "markdown": "a <br and <b> and <brx> and < br>",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "a <br and <b> and <brx> and < br>"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-reference-definition-title",
+    "markdown": "[x]: /u\n\"t | t\"\n|---|---|\n\n[x]",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "|---|---|"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "/u",
+              "title": "t | t",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "footnotes",
+    "markdown": "Fact[^1] and again[^note] and[^1].\n\n[^1]: The first **note**.\n[^note]: The second note.\n[^unused]: Never referenced.",
+    "options": {
+      "footnotes": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Fact"
+            },
+            {
+              "type": "footnote_reference",
+              "content": "1",
+              "start": 1
+            },
+            {
+              "type": "text",
+              "content": " and again"
+            },
+            {
+              "type": "footnote_reference",
+              "content": "note",
+              "start": 2
+            },
+            {
+              "type": "text",
+              "content": " and"
+            },
+            {
+              "type": "footnote_reference",
+              "content": "1",
+              "start": 1
+            },
+            {
+              "type": "text",
+              "content": "."
+            }
+          ]
+        },
+        {
+          "type": "footnote_section",
+          "children": [
+            {
+              "type": "footnote_definition",
+              "title": "1",
+              "start": 1,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "The first "
+                },
+                {
+                  "type": "bold",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "note"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": "."
+                }
+              ]
+            },
+            {
+              "type": "footnote_definition",
+              "title": "note",
+              "start": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "The second note."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "footnotes-off-by-default",
+    "markdown": "Fact[^1].\n\n[^1]: The note.",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Fact[^1]."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "[^1]: The note."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "footnotes-undefined-reference",
+    "markdown": "Fact[^missing] end.",
+    "options": {
+      "footnotes": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Fact[^missing] end."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "footnotes-multi-line",
+    "markdown": "A[^a].\n\n[^a]: Line one\n    line two with `code` and [link](https://a.com).",
+    "options": {
+      "footnotes": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "A"
+            },
+            {
+              "type": "footnote_reference",
+              "content": "a",
+              "start": 1
+            },
+            {
+              "type": "text",
+              "content": "."
+            }
+          ]
+        },
+        {
+          "type": "footnote_section",
+          "children": [
+            {
+              "type": "footnote_definition",
+              "title": "a",
+              "start": 1,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Line one"
+                },
+                {
+                  "type": "soft_break"
+                },
+                {
+                  "type": "text",
+                  "content": "line two with "
+                },
+                {
+                  "type": "code_inline",
+                  "content": "code"
+                },
+                {
+                  "type": "text",
+                  "content": " and "
+                },
+                {
+                  "type": "link",
+                  "href": "https://a.com",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "link"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "highlight",
+    "markdown": "==marked== and a==b==c and == not == and ==**bold** in==",
+    "options": {
+      "highlight": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "highlight",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "marked"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and a"
+            },
+            {
+              "type": "highlight",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "c and == not == and "
+            },
+            {
+              "type": "highlight",
+              "children": [
+                {
+                  "type": "bold",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": " in"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "highlight-off-by-default",
+    "markdown": "==marked==",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "==marked=="
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "insert",
+    "markdown": "++added++ and 1++2++3 and c++ is not",
+    "options": {
+      "insert": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "insert",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "added"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and 1"
+            },
+            {
+              "type": "insert",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "2"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "3 and c++ is not"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "superscript",
+    "markdown": "x^2^ and E = mc^2 and 2^10 and 3^4 text",
+    "options": {
+      "superscript": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "x"
+            },
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "2"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and E = mc^2 and 2^10 and 3^4 text"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "subscript",
+    "markdown": "H~2~O and ~~struck~~ and ~a b~",
+    "options": {
+      "subscript": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "H"
+            },
+            {
+              "type": "subscript",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "2"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "O and "
+            },
+            {
+              "type": "strikethrough",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "struck"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and ~a b~"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "subscript-off-is-strikethrough",
+    "markdown": "H~2~O",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "H~2~O"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "extensions-together",
+    "markdown": "==h== ++i++ ^p^ ~b~ [^1]\n\n[^1]: note",
+    "options": {
+      "footnotes": true,
+      "highlight": true,
+      "insert": true,
+      "superscript": true,
+      "subscript": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "highlight",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "h"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "insert",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "i"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "p"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "subscript",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "footnote_reference",
+              "content": "1",
+              "start": 1
+            }
+          ]
+        },
+        {
+          "type": "footnote_section",
+          "children": [
+            {
+              "type": "footnote_definition",
+              "title": "1",
+              "start": 1,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "note"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "break-tag-in-image-alt",
+    "markdown": "![a<br>b](u.png)",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "image",
+              "href": "u.png",
+              "alt": "a<br>b"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-bracket-paragraph",
+    "markdown": "[x] intro\n(a) | b\n--- | ---\n1 | 2",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "[x] intro"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "(a)"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "superscript-unicode-space",
+    "markdown": "x^a b^ and y^2^",
+    "options": {
+      "superscript": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "x^a b^ and y"
+            },
+            {
+              "type": "superscript",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "2"
+                }
+              ]
             }
           ]
         }

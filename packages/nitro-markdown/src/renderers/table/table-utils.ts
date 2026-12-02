@@ -1,5 +1,4 @@
 import type { MarkdownNode } from "../../headless";
-import { breakTagsToNewlines } from "../../render/text-runs";
 import { normalizeInlineMathContent } from "../../utils/math-content";
 import { readTextContent } from "../../utils/text-content";
 
@@ -106,6 +105,13 @@ const mathSymbols = (tex: string): number =>
     .replace(/\\[a-zA-Z]+/g, "x")
     .replace(/[\s{}^_\\]/g, "").length;
 
+/** The text of a cell with a space at each line break, so a break ends a word. */
+const wordsText = (node: MarkdownNode): string => {
+  if (node.type === "line_break" || node.type === "soft_break") return " ";
+  if (node.content) return node.content;
+  return (node.children ?? []).map(wordsText).join("");
+};
+
 const longestWordChars = (node: MarkdownNode | undefined): number => {
   if (!node) return 0;
   if (node.type === "math_inline") {
@@ -115,8 +121,7 @@ const longestWordChars = (node: MarkdownNode | undefined): number => {
     return Math.max(0, ...(node.children ?? []).map(longestWordChars));
   }
   let longest = 0;
-  // A `<br>` breaks the line, so it also ends a word.
-  for (const word of breakTagsToNewlines(readTextContent(node)).split(/\s+/)) {
+  for (const word of wordsText(node).split(/\s+/)) {
     longest = Math.max(longest, Math.min(word.length, MAX_WORD_CHARS));
   }
   return longest;

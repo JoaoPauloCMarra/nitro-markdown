@@ -29,6 +29,14 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `options.latexDelimiters`: with `math`, `\( … \)` is inline math and `\[ … \]` is display math, as OpenAI models write them. It is off by default. Code keeps its backslashes, source offsets stay valid, and delimiters that do not close stay text.
 - GitHub alerts: a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` gets a title and an accent color. `theme.colors.alerts` sets the colors.
 - An image inside a link (a badge) is a tappable image. Images next to each other share a row that wraps.
+- `options.footnotes`: `[^1]` is a `footnote_reference` node and the notes that the text refers to come at the end in a `footnote_section` of `footnote_definition` nodes. The renderer draws a raised number and a numbered list of notes. A press on a reference gives `#footnote-<label>` (`FOOTNOTE_HREF_PREFIX`) to `onLinkPress`.
+- `options.highlight`, `options.insert`, `options.superscript` and `options.subscript`: `==text==`, `++text++`, `^text^` and `~text~` are `highlight`, `insert`, `superscript` and `subscript` nodes. `theme.colors.highlight` sets the highlight color. All are off by default.
+- `MarkdownTextRun.baseline` (`"normal"`, `"superscript"`, `"subscript"`) raises or lowers a run on its line.
+- With `options.html`, the inline tags `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<code>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<ins>`, `<s>` and `<del>` style the text between them.
+- `definitionLists` prop: a line, then lines that start with `: `, draw as a bold term and indented definitions. Off by default.
+- `emojiShortcodes(extra?)`: a plugin that draws `:rocket:` as its emoji. `DEFAULT_EMOJI_SHORTCODES` is its table.
+- A trailing `{#id}` in a heading does not show.
+- A right-to-left list item has its marker at the right.
 
 ### Changed
 
@@ -45,7 +53,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - A table can start on the line after a paragraph, with no blank line between them, when that line has as many cells as the delimiter row. A stream shows such a table row by row, like any other table.
 - A bare URL ends before a dot that ends the sentence, keeps balanced parentheses in its path (`…/Markdown_(disambiguation)`), and may have `:` or a quote after it.
 - `\|` inside inline code in a table cell is a pipe, as in GFM.
-- `<br>` is a line break in the text view, with or without `options.html`. With `options.html`, an HTML comment renders nothing.
+- `<br>` is a line break, with or without `options.html`. Without it the parser gives a `line_break` node, so headless users see the break too; `\<br>` and `<br>` in code stay text. With `options.html`, an HTML comment renders nothing.
 - An image draws at its own size and shrinks to the width of its parent. Before, every image filled the width, so a small image was blurred. Inside a heading or a table cell an image shows as its alt text. Text next to an image in the same paragraph has no stray space.
 - A block of text that starts with a Hebrew or Arabic letter starts at the right edge on iOS and Android. `textAlign: "left"` and `"right"` now mean the edges of the view on Android for right-to-left text too.
 - Lists: the paragraphs of a loose item have space between them, the numbers of an ordered list end at one edge in a column sized to the widest number, and nesting stops indenting after six levels. Before, the text of a list 10 levels deep had no width left and did not show.

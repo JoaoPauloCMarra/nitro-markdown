@@ -51,5 +51,6 @@
 #include <NitroModules/NitroModules-Swift-Cxx-Umbrella.hpp>
 #include <NitroModules/JSIConverter+SwiftString.hpp>
 #include <NitroMarkdown/private/MarkdownMathMode-Swift.hpp>
+#include <NitroMarkdown/private/MarkdownBaseline-Swift.hpp>
 #include <NitroMarkdown/private/MarkdownTextRun-Swift.hpp>
 #include <NitroMarkdown/private/MarkdownTextAlign-Swift.hpp>

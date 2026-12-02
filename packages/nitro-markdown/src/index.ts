@@ -105,8 +105,10 @@ export {
   displayMathBlock,
   plainTextBlock,
 } from "./render/text-runs";
+export { FOOTNOTE_HREF_PREFIX } from "./render/text-runs";
 export type { TextAttributes, TextBlock } from "./render/text-runs";
-export type { MarkdownTextAlign, MarkdownTextRun } from "./specs/MarkdownTextView.nitro";
+export type { MarkdownBaseline, MarkdownTextAlign, MarkdownTextRun } from "./specs/MarkdownTextView.nitro";
+export { DEFAULT_EMOJI_SHORTCODES, emojiShortcodes } from "./plugins/emoji-shortcodes";
 
 export { createMarkdownSession } from "./MarkdownSession";
 export type { MarkdownSession } from "./MarkdownSession";

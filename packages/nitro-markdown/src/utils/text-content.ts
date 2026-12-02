@@ -93,6 +93,10 @@ export const readFlattenedText = (node: MarkdownNode): string => {
       value = "---\n\n";
     } else if (current.type === "image") {
       value = current.alt || current.title || "";
+    } else if (current.type === "footnote_reference") {
+      value = `[${current.content ?? ""}]`;
+    } else if (current.type === "footnote_definition") {
+      value = `[${current.title ?? ""}] ${frame.parts.join("").trim()}\n`;
     } else {
       const childrenText = frame.parts.join("");
       switch (current.type) {

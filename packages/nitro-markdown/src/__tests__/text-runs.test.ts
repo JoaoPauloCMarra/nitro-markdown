@@ -94,26 +94,114 @@ describe("inline code size", () => {
 });
 
 describe("line break tags", () => {
-  it("turns <br> in text into a line break", () => {
-    const block = flatten([text("one<br>two<br/>three<BR />four")]);
-    expect(block.text).toBe("one\ntwo\nthree\nfour");
-    expect(block.runs).toHaveLength(1);
+  it("keeps <br> in a text node: the parser gives a line break node, and an escaped tag is text", () => {
+    expect(flatten([text("one<br>two")]).text).toBe("one<br>two");
   });
 
-  it("turns a <br> html node into a line break and keeps other tags as text", () => {
+  it("turns a <br> html node into a line break and keeps unknown tags as source", () => {
     const block = flatten([
       text("a"),
       { type: "html_inline", content: "<br>" },
       text("b"),
-      { type: "html_inline", content: "<kbd>" },
+      { type: "html_inline", content: "<span class=\"x\">" },
     ]);
-    expect(block.text).toBe("a\nb<kbd>");
+    expect(block.text).toBe("a\nb<span class=\"x\">");
     // The break is body text, not muted like a tag shown as source.
     expect(block.runs[0]?.text).toBe("a\nb");
   });
 
   it("keeps text without tags as it is", () => {
     expect(flatten([text("1 < 2 and a <b")]).text).toBe("1 < 2 and a <b");
+  });
+});
+
+describe("inline HTML tags", () => {
+  const html = (content: string): MarkdownNode => ({ type: "html_inline", content });
+  const base = baseTextAttributes(theme);
+
+  it("styles the text between a known pair of tags and hides the tags", () => {
+    const block = flatten([
+      text("H"),
+      html("<sub>"),
+      text("2"),
+      html("</sub>"),
+      text("O x"),
+      html("<sup>"),
+      text("2"),
+      html("</sup>"),
+      html("<mark>"),
+      text("m"),
+      html("</mark>"),
+      html("<kbd>"),
+      text("Ctrl"),
+      html("</kbd>"),
+      html("<u>"),
+      html("<b>"),
+      text("ub"),
+      html("</b>"),
+      html("</u>"),
+      html("<del>"),
+      html("<em>"),
+      text("gone"),
+      html("</em>"),
+      html("</del>"),
+    ]);
+    expect(block.text).toBe("H2O x2mCtrlubgone");
+    const byText = (value: string) => block.runs.find((run) => run.text === value);
+    expect(block.runs[1]).toEqual(expect.objectContaining({ text: "2", baseline: "subscript", fontSize: base.fontSize * 0.75 }));
+    expect(block.runs[3]).toEqual(expect.objectContaining({ text: "2", baseline: "superscript" }));
+    expect(byText("m")?.background).not.toBe(0);
+    expect(byText("Ctrl")?.monospace).toBe(true);
+    expect(byText("ub")).toEqual(expect.objectContaining({ underline: true, fontWeight: 700 }));
+    expect(byText("gone")).toEqual(expect.objectContaining({ strikethrough: true, italic: true }));
+    // Text after the last closing tag is plain again.
+    expect(flatten([html("<b>"), text("a"), html("</b>"), text("b")]).runs[1]?.fontWeight).toBe(400);
+  });
+
+  it("shows a closing tag with nothing to close, and a self-closing tag, as source", () => {
+    expect(flatten([text("a"), html("</sub>")]).text).toBe("a</sub>");
+    const block = flatten([html("<b />"), text("plain")]);
+    expect(block.text).toBe("<b />plain");
+    expect(block.runs[1]?.fontWeight).toBe(400);
+  });
+
+  it("does not shrink nested raised text twice", () => {
+    const block = flatten([html("<sup>"), html("<sub>"), text("x"), html("</sub>"), html("</sup>")]);
+    expect(block.runs[0]?.fontSize).toBe(base.fontSize * 0.75);
+  });
+});
+
+describe("extension nodes", () => {
+  const base = baseTextAttributes(theme);
+
+  it("draws highlight, insert, superscript and subscript", () => {
+    const block = flatten([
+      { type: "highlight", children: [text("h")] },
+      { type: "insert", children: [text("i")] },
+      { type: "superscript", children: [text("p")] },
+      { type: "subscript", children: [text("b")] },
+    ]);
+    expect(block.runs.map((run) => [run.text, run.baseline])).toEqual([
+      ["h", "normal"],
+      ["i", "normal"],
+      ["p", "superscript"],
+      ["b", "subscript"],
+    ]);
+    expect(block.runs[0]?.background).not.toBe(0);
+    expect(block.runs[1]?.underline).toBe(true);
+    expect(block.runs[2]?.fontSize).toBe(base.fontSize * 0.75);
+  });
+
+  it("draws a footnote reference as a raised number that reports its label", () => {
+    const block = flatten([text("Fact"), { type: "footnote_reference", content: "note", start: 2 }]);
+    expect(block.text).toBe("Fact2");
+    expect(block.links).toEqual(["#footnote-note"]);
+    expect(block.runs[1]).toEqual(expect.objectContaining({ text: "2", baseline: "superscript", link: 0 }));
+  });
+
+  it("treats runs that differ only in baseline as different", () => {
+    const [run] = flatten([text("x")]).runs;
+    expect(sameRuns([run!], [{ ...run!, baseline: "superscript" }])).toBe(false);
   });
 });
 

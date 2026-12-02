@@ -115,6 +115,13 @@ export type CustomRendererPropsByNode = {
   math_block: MathRendererProps;
   html_block: CustomRendererProps;
   html_inline: CustomRendererProps;
+  highlight: CustomRendererProps;
+  insert: CustomRendererProps;
+  superscript: CustomRendererProps;
+  subscript: CustomRendererProps;
+  footnote_reference: CustomRendererProps;
+  footnote_section: CustomRendererProps;
+  footnote_definition: CustomRendererProps;
 };
 
 export type CustomRenderers = Partial<{
@@ -138,6 +145,7 @@ export type MarkdownContextValue = {
   onLinkPress?: LinkPressHandler;
   highlightCode?: boolean | CodeHighlighter;
   tableOptions?: TableOptions;
+  definitionLists?: boolean;
   imageOptions?: UrlSafetyOptions;
   onError?: (error: unknown, phase: MarkdownErrorPhase) => void;
 };

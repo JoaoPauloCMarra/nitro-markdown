@@ -13,6 +13,23 @@ export interface ParserOptions {
    */
   latexDelimiters?: boolean;
   /**
+   * Footnotes: `[^1]` in the text and `[^1]: note` on a line of its own. The
+   * notes that the text refers to come at the end, in a `footnote_section`.
+   * Defaults to false.
+   */
+  footnotes?: boolean;
+  /** `==text==` is a `highlight` node. Defaults to false. */
+  highlight?: boolean;
+  /** `++text++` is an `insert` node. Defaults to false. */
+  insert?: boolean;
+  /** `^text^` is a `superscript` node. Defaults to false. */
+  superscript?: boolean;
+  /**
+   * `~text~` is a `subscript` node. Defaults to false, because GFM reads one
+   * tilde as strikethrough. `~~text~~` stays strikethrough.
+   */
+  subscript?: boolean;
+  /**
    * Include `beg`/`end` source ranges in the returned AST.
    * Defaults to true for the public parser API. Set false when the caller
    * does not map nodes back to the source text; native parsing then skips the

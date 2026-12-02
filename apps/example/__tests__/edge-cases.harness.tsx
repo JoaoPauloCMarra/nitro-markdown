@@ -11,7 +11,7 @@ import {
   type MarkdownSessionController,
   type ParserOptions,
 } from 'nitro-markdown'
-import { ALL_EDGE_CASES, EDGE_SECTIONS, type EdgeSection } from '../src/edge-cases'
+import { ALL_EDGE_CASES, EDGE_PLUGINS, EDGE_SECTIONS, type EdgeSection } from '../src/edge-cases'
 
 type FramedView = { getFrame(): { width: number; height: number } }
 
@@ -100,6 +100,36 @@ describe('edge cases: native parser', () => {
     ])
   })
 
+  it('gives a line break for <br> and keeps an escaped or coded tag', () => {
+    const ast = parseMarkdownWithOptions('| A |\n|---|\n| one<br>two |\n\na<br/>b \\<br> `<br>`', DEFAULT_OPTIONS)
+    expect(nodesOf('| A |\n|---|\n| one<br>two |\n\na<br/>b', 'line_break').length).toBe(2)
+    expect(textOf(ast)).toBe('Aonetwoab <br> <br>')
+  })
+
+  it('reads footnotes, highlight, insert, superscript and subscript only when asked', () => {
+    const markdown = 'A[^n] ==h== ++i++ x^2^ H~2~O mc^2 and 2^10\n\n[^n]: The **note**.\n[^unused]: no'
+    const all = { ...DEFAULT_OPTIONS, footnotes: true, highlight: true, insert: true, superscript: true, subscript: true }
+    const types = (options: ParserOptions) => {
+      const found = new Set<string>()
+      walk(parseMarkdownWithOptions(markdown, options), (node) => found.add(node.type))
+      return found
+    }
+    const on = types(all)
+    for (const type of ['footnote_reference', 'footnote_section', 'footnote_definition', 'highlight', 'insert', 'superscript', 'subscript']) {
+      expect(on.has(type)).toBe(true)
+    }
+    const off = types(DEFAULT_OPTIONS)
+    for (const type of ['footnote_reference', 'footnote_section', 'highlight', 'insert', 'superscript', 'subscript']) {
+      expect(off.has(type)).toBe(false)
+    }
+    const [reference] = nodesOf(markdown, 'footnote_reference', all)
+    expect(reference?.content).toBe('n')
+    expect(reference?.start).toBe(1)
+    // One note is used; the other is left out. Raised text holds no space.
+    expect(nodesOf(markdown, 'footnote_definition', all).map((node) => node.title)).toEqual(['n'])
+    expect(nodesOf(markdown, 'superscript', all).map(textOf)).toEqual(['2'])
+  })
+
   it('parses every section with valid source offsets', () => {
     for (const section of EDGE_SECTIONS) {
       const ast = parseMarkdownWithOptions(section.markdown, optionsOf(section))
@@ -142,7 +172,14 @@ describe('edge cases: render', () => {
       await render(
         <ScrollView>
           <ScrollViewContent ref={ref as never} layout={{ width: 360 }}>
-            <Markdown options={optionsOf(section)} highlightCode onParseComplete={onParseComplete} onError={onError}>
+            <Markdown
+              options={optionsOf(section)}
+              plugins={EDGE_PLUGINS}
+              definitionLists
+              highlightCode
+              onParseComplete={onParseComplete}
+              onError={onError}
+            >
               {section.markdown}
             </Markdown>
           </ScrollViewContent>

@@ -12,8 +12,11 @@ import {
   isLooseItem,
   isMediaNode,
   isMediaSeparator,
+  leadingText,
   orderedMarkerWidth,
   readAlert,
+  readDefinitionList,
+  stripHeadingId,
 } from "./render/block-model";
 import {
   applyTextStyle,
@@ -21,6 +24,7 @@ import {
   displayMathBlock,
   flattenInline,
   isInlineNode,
+  isRtlText,
   plainTextBlock,
   toColor,
   type TextAttributes,
@@ -246,12 +250,16 @@ const listMarker = (ordered: boolean, start: number, index: number, depth: numbe
 };
 
 const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem }) => {
-  const { renderers, theme, styles } = useMarkdownContext();
+  const { renderers, theme, styles, definitionLists } = useMarkdownContext();
   const attributes = useTextAttributes();
   const media = useContext(MediaContext);
   const outerListLevel = useContext(ListLevelContext);
   const outerMarkerColumn = useContext(ListMarkerColumnContext);
   const alert = useMemo(() => (node.type === "blockquote" ? readAlert(node) : null), [node]);
+  const definitionList = useMemo(
+    () => (definitionLists && node.type === "paragraph" ? readDefinitionList(node) : null),
+    [definitionLists, node],
+  );
   const bodyLineHeight = lineHeightFor(attributes, styles?.paragraph ?? styles?.text);
   const children = (options?: Partial<ChildOptions>) =>
     renderChildren(node.children, {
@@ -295,6 +303,20 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
 
     case "paragraph": {
       const paragraphAttributes = applyTextStyle(attributes, styles?.paragraph);
+      if (definitionList) {
+        const lineHeight = lineHeightFor(paragraphAttributes, styles?.paragraph ?? styles?.text);
+        const group = { depth, inListItem, lineHeight, spaced: false };
+        return (
+          <View layout={inListItem ? {} : { marginBottom: theme.spacing.l }}>
+            {renderChildren(definitionList.term, { ...group, attributes: { ...paragraphAttributes, fontWeight: 700 } })}
+            {definitionList.definitions.map((definition, index) => (
+              <View key={index} layout={{ marginLeft: theme.spacing.xl, marginTop: theme.spacing.xs }}>
+                {renderChildren(definition, { ...group, attributes: paragraphAttributes })}
+              </View>
+            ))}
+          </View>
+        );
+      }
       return (
         <>
           {children({
@@ -310,7 +332,7 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       const style = styles?.heading;
       const level = node.level ?? 1;
       const headingAttrs = headingAttributes(attributes, theme, level, style);
-      const block = flattenInline(node.children ?? [], headingAttrs, theme, styles);
+      const block = flattenInline(stripHeadingId(node.children ?? []), headingAttrs, theme, styles);
       const layout = blockLayout({ marginTop: theme.spacing.xl, marginBottom: theme.spacing.m }, style);
       const viewStyle = blockStyle(undefined, style);
       return (
@@ -444,6 +466,7 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
                   marker={listMarker(ordered, start, index, depth)}
                   {...(markerWidth === undefined ? {} : { markerWidth })}
                   loose={isLooseItem(item)}
+                  rtl={isRtlText(leadingText(item))}
                   attributes={attributes}
                   {...(styles?.list_item ? { nodeStyle: styles.list_item } : {})}
                 >
@@ -465,12 +488,50 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
         <TaskListItem
           checked={node.checked ?? false}
           loose={isLooseItem(node)}
+          rtl={isRtlText(leadingText(node))}
           attributes={attributes}
           {...(styles?.task_list_item ? { nodeStyle: styles.task_list_item } : {})}
         >
           {children({ inListItem: true, spaced: false })}
         </TaskListItem>
       );
+
+    case "footnote_section":
+      return (
+        <View layout={blockLayout({ marginTop: theme.spacing.l }, styles?.footnote_section)} style={blockStyle(undefined, styles?.footnote_section)}>
+          <HorizontalRule />
+          {(node.children ?? []).map((child, index) => (
+            <NodeRenderer key={index} node={child} depth={depth + 1} inListItem={false} />
+          ))}
+        </View>
+      );
+
+    case "footnote_definition": {
+      // Notes are one theme step smaller than the text they belong to.
+      const noteAttributes = applyTextStyle(
+        {
+          ...attributes,
+          fontSize: theme.fontSizes.s,
+          color: toColor(theme.colors.textMuted ?? theme.colors.text, attributes.color),
+        },
+        styles?.footnote_definition,
+      );
+      return (
+        <ListItem
+          marker={`${node.start ?? ""}.`}
+          markerWidth={orderedMarkerWidth(node.start ?? 1, 1, noteAttributes.fontSize)}
+          attributes={noteAttributes}
+          {...(styles?.footnote_definition ? { nodeStyle: styles.footnote_definition } : {})}
+        >
+          {children({
+            inListItem: true,
+            spaced: false,
+            attributes: noteAttributes,
+            lineHeight: lineHeightFor(noteAttributes, styles?.footnote_definition),
+          })}
+        </ListItem>
+      );
+    }
 
     case "table":
       return <TableRenderer node={node} attributes={attributes} />;

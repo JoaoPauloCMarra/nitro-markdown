@@ -9,11 +9,15 @@ export * from "#nitro/MarkdownTextView";
  */
 export type MarkdownMathMode = "none" | "inline" | "display";
 
+/** Where a run sits on its line. Raised and lowered text keeps the line height. */
+export type MarkdownBaseline = "normal" | "superscript" | "subscript";
+
 /** One styled piece of a paragraph. Runs draw in order as one text block. */
 export interface MarkdownTextRun {
   /** The text, or the TeX source of a math run. */
   text: string;
   math: MarkdownMathMode;
+  baseline: MarkdownBaseline;
   /** 0xRRGGBBAA. */
   color: number;
   fontSize: number;

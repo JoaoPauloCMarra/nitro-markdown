@@ -109,6 +109,11 @@ private constructor(
         builder.setSpan(formula, start, end, flags)
         widestFormula = maxOf(widestFormula, formula.naturalWidth)
       }
+      when (run.baseline) {
+        MarkdownBaseline.SUPERSCRIPT -> builder.setSpan(BaselineSpan(-SUPERSCRIPT_RISE), start, end, flags)
+        MarkdownBaseline.SUBSCRIPT -> builder.setSpan(BaselineSpan(SUBSCRIPT_DROP), start, end, flags)
+        MarkdownBaseline.NORMAL -> {}
+      }
       if (run.strikethrough) builder.setSpan(StrikethroughSpan(), start, end, flags)
       if (run.underline) builder.setSpan(UnderlineSpan(), start, end, flags)
       if (run.background != 0.0 && isRgba(run.background)) {
@@ -186,6 +191,18 @@ private constructor(
 
 /** Longer TeX that does not parse is cut: nobody reads it, and long text is slow to lay out. */
 private const val MAX_TEX_SOURCE_CHARS = 2000
+// Fractions of the size of the raised or lowered text.
+private const val SUPERSCRIPT_RISE = 0.45f
+private const val SUBSCRIPT_DROP = 0.2f
+
+/** Moves text up (a negative fraction of its size) or down on the line. The line height stays. */
+private class BaselineSpan(private val shift: Float) : android.text.style.MetricAffectingSpan() {
+  override fun updateDrawState(paint: TextPaint) = apply(paint)
+  override fun updateMeasureState(paint: TextPaint) = apply(paint)
+  private fun apply(paint: TextPaint) {
+    paint.baselineShift += (paint.textSize * shift).roundToInt()
+  }
+}
 
 /** Gives each line exactly [height] pixels, scaling ascent and descent alike. */
 private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {

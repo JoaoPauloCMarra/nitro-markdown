@@ -71,3 +71,57 @@ export const isHtmlComment = (html: string): boolean => {
   // One comment only: `<!-- a --> text <!-- b -->` is not.
   return html.indexOf("-->") === html.lastIndexOf("-->");
 };
+
+const DEFINITION_MARKER = /^:[ \t]+/;
+
+const startsDefinition = (line: readonly MarkdownNode[]): boolean =>
+  line[0]?.type === "text" && DEFINITION_MARKER.test(line[0].content ?? "");
+
+/**
+ * Reads a definition list: a paragraph whose first line is the term and whose second
+ * line starts with `: `. A later line with the marker starts one more definition, and a
+ * line without it continues the definition before it. The result has no markers.
+ */
+export const readDefinitionList = (
+  paragraph: MarkdownNode,
+): { term: MarkdownNode[]; definitions: MarkdownNode[][] } | null => {
+  const lines: MarkdownNode[][] = [[]];
+  for (const child of paragraph.children ?? []) {
+    if (child.type === "soft_break" || child.type === "line_break") lines.push([]);
+    else lines[lines.length - 1]!.push(child);
+  }
+  const [term, first, ...rest] = lines;
+  if (!term || term.length === 0 || startsDefinition(term) || !first || !startsDefinition(first)) return null;
+  const definitions: MarkdownNode[][] = [];
+  for (const line of [first, ...rest]) {
+    const marker = startsDefinition(line) ? DEFINITION_MARKER.exec(line[0]!.content ?? "") : null;
+    if (marker) {
+      definitions.push([{ ...line[0]!, content: (line[0]!.content ?? "").slice(marker[0].length) }, ...line.slice(1)]);
+    } else {
+      // The line break inside a definition is a space, as in a paragraph.
+      definitions[definitions.length - 1]!.push({ type: "soft_break" }, ...line);
+    }
+  }
+  return { term, definitions };
+};
+
+const HEADING_ID = /\s*\{#[A-Za-z][\w:.-]*\}\s*$/;
+
+/** The children of a heading without a trailing `{#id}`, which names the heading and is not text. */
+export const stripHeadingId = (children: readonly MarkdownNode[]): readonly MarkdownNode[] => {
+  const last = children[children.length - 1];
+  if (last?.type !== "text" || !HEADING_ID.test(last.content ?? "")) return children;
+  const content = (last.content ?? "").replace(HEADING_ID, "");
+  const rest = children.slice(0, -1);
+  return content.length > 0 ? [...rest, { ...last, content }] : rest;
+};
+
+/** The first text of a node, for its direction. Empty when it starts with something else. */
+export const leadingText = (node: MarkdownNode): string => {
+  let current: MarkdownNode | undefined = node;
+  while (current) {
+    if (current.type === "text" || current.type === "code_inline") return current.content ?? "";
+    current = current.children?.[0];
+  }
+  return "";
+};
