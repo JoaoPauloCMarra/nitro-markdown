@@ -16,18 +16,17 @@ const { log } = require("./console-log.js");
 const { runReleasePipeline } = require("./publish-pipeline.js");
 const { validateDistTag } = require("./validate-release-tags.js");
 
-const PACKAGE_NAME = "react-native-nitro-markdown";
+const PACKAGE_NAME = "nitro-markdown";
 
 const projectRoot = path.resolve(__dirname, "..");
 const packageDir = path.join(projectRoot, "packages", PACKAGE_NAME);
 const packageJsonPath = path.join(packageDir, "package.json");
 const rootReadmePath = path.join(projectRoot, "README.md");
 const changelogPath = path.join(projectRoot, "CHANGELOG.md");
-const podspecPath = path.join(packageDir, `${PACKAGE_NAME}.podspec`);
 const packageDocsSyncScript = path.join(
   packageDir,
   "scripts",
-  "sync-package-docs.js",
+  "sync-package-docs.cjs",
 );
 const generatedParent = packageDir;
 const generatedSubdirectory = path.join("nitrogen", "generated");
@@ -171,7 +170,6 @@ function validateReleaseDocs(version) {
   log("Validating release docs...", "cyan");
 
   assertTextIncludes(changelogPath, "CHANGELOG version entry", `## [${version}]`);
-  assertTextIncludes(podspecPath, "podspec release tag", ':tag => "v#{s.version}"');
   assertTextIncludes(rootReadmePath, "README parseCache API", "parseCache");
   assertTextIncludes(
     rootReadmePath,
@@ -182,7 +180,6 @@ function validateReleaseDocs(version) {
 
   console.log("  ✓ README documents current API surface");
   console.log(`  ✓ CHANGELOG has ${version} entry`);
-  console.log("  ✓ podspec uses v-prefixed release tags");
   console.log("");
 }
 
@@ -220,8 +217,11 @@ async function validatePackedFiles() {
     "SECURITY.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
-    ".watchmanconfig",
-    "android/build.gradle",
+    "Package.swift",
+    "nitro.json",
+    "android/nitro-ui.cmake",
+    "android/src/main/java/com/margelo/nitro/markdown/HybridMarkdownTextView.kt",
+    "ios/HybridMarkdownTextView.swift",
     "cpp/bindings/HybridMarkdownSession.cpp",
     "cpp/bindings/HybridMarkdownSession.hpp",
     "cpp/core/NitroMD4CParser.cpp",
@@ -232,33 +232,20 @@ async function validatePackedFiles() {
     "cpp/repair/MarkdownRepair.hpp",
     "cpp/repair/LICENSE.remend",
     "cpp/repair/LICENSE-APACHE-2.0.txt",
-    "lib/module/index.js",
-    "lib/module/headless.js",
-    "lib/commonjs/index.js",
-    "lib/commonjs/headless.js",
-    "lib/typescript/module/index.d.ts",
-    "lib/typescript/module/headless.d.ts",
-    "lib/typescript/commonjs/index.d.ts",
-    "lib/typescript/commonjs/headless.d.ts",
-    "lib/module/math.js",
-    "lib/commonjs/math.js",
-    "lib/typescript/module/math.d.ts",
-    "lib/typescript/commonjs/math.d.ts",
-    "nitrogen/generated/ios/NitroMarkdown+autolinking.rb",
+    "nitrogen/generated/hybrid-classes.json",
+    "nitrogen/generated/android/NitroMarkdown+autolinking.cmake",
     "nitrogen/generated/android/NitroMarkdown+autolinking.gradle",
     "nitrogen/generated/android/NitroMarkdownOnLoad.cpp",
-    "nitrogen/generated/android/NitroMarkdownOnLoad.hpp",
+    "nitrogen/generated/apple/NitroMarkdownAutolinking.mm",
+    "nitrogen/generated/apple/swift/HybridMarkdownTextViewSpec.swift",
     "nitrogen/generated/shared/c++/HybridMarkdownParserSpec.cpp",
-    "nitrogen/generated/shared/c++/HybridMarkdownParserSpec.hpp",
     "nitrogen/generated/shared/c++/HybridMarkdownSessionSpec.cpp",
-    "nitrogen/generated/shared/c++/HybridMarkdownSessionSpec.hpp",
-    "nitrogen/generated/shared/c++/ParserOptions.hpp",
+    "nitrogen/generated/shared/c++/include/NitroMarkdown/ParserOptions.hpp",
+    "nitrogen/generated/shared/javascript/MarkdownParser.cjs",
+    "nitrogen/generated/shared/javascript/MarkdownSession.cjs",
+    "nitrogen/generated/shared/javascript/MarkdownTextView.cjs",
     "src/index.ts",
     "src/headless.ts",
-    "src/math.tsx",
-    "headless/package.json",
-    "math/package.json",
-    `${PACKAGE_NAME}.podspec`,
   ];
 
   const missing = expectedFiles.filter((file) => !files.has(file));
@@ -271,16 +258,15 @@ async function validatePackedFiles() {
   }
 
   console.log(`  ✓ ${PACKAGE_NAME} pack contains all required package files`);
-  console.log(`  ✓ headless JS, declarations, and source are packed`);
-  assertSubpathStubs(files);
-  console.log("  ✓ headless and math subpath stubs resolve to packed files");
-  assertEntryGraphExcludes(["lib/commonjs/index.js", "lib/module/index.js", "lib/commonjs/headless.js", "lib/module/headless.js"], OPTIONAL_MATH_PEER);
-  assertEntryGraphIncludes("lib/commonjs/math.js", OPTIONAL_MATH_PEER);
-  console.log(`  ✓ main and headless entries do not load ${OPTIONAL_MATH_PEER}`);
+  assertExportsPacked(files);
+  console.log("  ✓ every package export points at a packed file");
+  assertEntryGraphExcludes(["src/index.ts", "src/headless.ts"], "react-native");
+  console.log("  ✓ main and headless entries do not load react-native");
+  assertEntryGraphExcludes(["src/headless.ts"], "nitro-ui-renderer");
+  console.log("  ✓ headless entry does not load nitro-ui-renderer");
   console.log("");
 }
 
-const OPTIONAL_MATH_PEER = "ratex-react-native";
 const MODULE_SPECIFIER_PATTERN =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
 
@@ -300,7 +286,11 @@ function collectEntryGraph(entry) {
         continue;
       }
       const base = path.resolve(path.dirname(file), specifier);
-      const resolved = [base, `${base}.js`, path.join(base, "index.js")].find(
+      const resolved = [
+        base,
+        ...[".ts", ".tsx", ".js"].map((extension) => `${base}${extension}`),
+        ...["index.ts", "index.tsx"].map((index) => path.join(base, index)),
+      ].find(
         (candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
       );
       if (!resolved) {
@@ -312,50 +302,26 @@ function collectEntryGraph(entry) {
   return externals;
 }
 
-const SUBPATH_STUB_FIELDS = ["main", "module", "types", "react-native", "source"];
-
-function assertSubpathStubs(packedFiles) {
-  for (const subpath of ["headless", "math"]) {
-    const stubPath = path.join(packageDir, subpath, "package.json");
-    const stub = JSON.parse(fs.readFileSync(stubPath, "utf8"));
-    const exported = getPackageJson().exports?.[`./${subpath}`];
-    if (!exported) {
-      throw new Error(`package.json exports is missing ./${subpath}`);
+function assertExportsPacked(packedFiles) {
+  const exportsField = getPackageJson().exports ?? {};
+  for (const [subpath, target] of Object.entries(exportsField)) {
+    if (typeof target !== "string") {
+      throw new Error(`package.json exports "${subpath}" must be a file path`);
     }
-    for (const field of SUBPATH_STUB_FIELDS) {
-      const target = stub[field];
-      if (typeof target !== "string") {
-        throw new Error(`${subpath}/package.json is missing "${field}"`);
-      }
-      const packedPath = path.posix.normalize(path.posix.join(subpath, target));
-      if (!packedFiles.has(packedPath)) {
-        throw new Error(
-          `${subpath}/package.json "${field}" points at ${packedPath}, which is not packed`,
-        );
-      }
-    }
-    const expectedMain = exported.require?.default?.replace(/^\.\//, "");
-    const expectedSource = exported["react-native"]?.replace(/^\.\//, "");
-    if (path.posix.join(subpath, stub.main) !== path.posix.normalize(expectedMain)) {
-      throw new Error(`${subpath}/package.json main does not match exports`);
-    }
-    if (path.posix.join(subpath, stub["react-native"]) !== path.posix.normalize(expectedSource)) {
-      throw new Error(`${subpath}/package.json react-native does not match exports`);
+    const packedPath = path.posix.normalize(target);
+    if (!packedFiles.has(packedPath)) {
+      throw new Error(`package.json exports "${subpath}" points at ${packedPath}, which is not packed`);
     }
   }
 }
 
 function assertEntryGraphExcludes(entries, specifier) {
   for (const entry of entries) {
-    if (collectEntryGraph(entry).has(specifier)) {
-      throw new Error(`${entry} must not load ${specifier}`);
-    }
-  }
-}
-
-function assertEntryGraphIncludes(entry, specifier) {
-  if (!collectEntryGraph(entry).has(specifier)) {
-    throw new Error(`${entry} must load ${specifier}`);
+    const externals = collectEntryGraph(entry);
+    const loaded = [...externals].some(
+      (external) => external === specifier || external.startsWith(`${specifier}/`),
+    );
+    if (loaded) throw new Error(`${entry} must not load ${specifier}`);
   }
 }
 
@@ -443,12 +409,8 @@ async function runPreflight({ dryRun, skipPreflight, version }) {
 }
 
 async function runVerification() {
+  // check:ci includes codegen:check, so publish never ships stale bindings.
   await runStep("Running the CI gate...", "bun", ["run", "check:ci"], {
-    cwd: projectRoot,
-  });
-  // Root build regenerates Nitro bindings before compiling, so publish
-  // verification can never run against stale generated state.
-  await runStep("Building package (with codegen)...", "bun", ["run", "build"], {
     cwd: projectRoot,
   });
 }

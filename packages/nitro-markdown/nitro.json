@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["Markdown"],
+  "apple": {
+    "moduleName": "NitroMarkdown"
+  },
+  "android": {
+    "namespace": ["markdown"],
+    "cxxLibName": "NitroMarkdown"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/build"]
+}

@@ -10,7 +10,7 @@ import { useEffect } from "react";
 import {
   MarkdownStream,
   useMarkdownSession,
-} from "react-native-nitro-markdown";
+} from "nitro-markdown";
 
 export function ChatMessage({ text }: { text: string }) {
   const session = useMarkdownSession();
@@ -187,19 +187,6 @@ The default document renderer therefore puts its top-level blocks in plain
 wrapper views of 32 blocks. A flush then touches one wrapper and the short list
 of wrappers.
 
-Measured on an Android emulator (arm64, release build, Hermes) as the time
-from `session.append` to the layout of the grown document, on a 240 KB
-document, median of 12 flushes, two runs per version:
-
-| Append | 0.16.4 | 0.17.0 |
-| --- | --- | --- |
-| A paragraph | 72.8 to 77.3 ms | 44.4 to 50.2 ms |
-| Plain text | 61.3 to 67.6 ms | 33.7 to 39.2 ms |
-
-These times include frame scheduling and the other changes in 0.17.0. They
-are emulator numbers and are indicative. At 80 KB both versions mostly stay at
-the frame floor of about 34 ms.
-
 Things to know:
 
 - The wrappers are part of the rendered tree from the first block. A block can
@@ -212,7 +199,7 @@ Things to know:
   when `styles.document` goes from unset to set) remounts all of its blocks.
 - The remaining flush time still grows with the document. For a very long
   stream that is the primary scroll container, use
-  [`virtualize`](./usage.md#long-documents-virtualization).
+  [`virtualize`](../README.md#large-documents).
 
 ## Large initial content
 
@@ -266,5 +253,4 @@ default `<MarkdownStream>` renderer renders nothing until a later update parses.
 
 ## See also
 
-- [Usage](./usage.md) — the static `<Markdown>` component.
-- [API reference](./api-reference.md) — `MarkdownStreamProps`, session types.
+- [README](../README.md) — the static `<Markdown>` component.

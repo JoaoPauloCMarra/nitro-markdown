@@ -1,0 +1,241 @@
+import { processColor, type ColorValue } from "nitro-ui-renderer";
+import type { MarkdownNode } from "../headless";
+import type { MarkdownTextRun } from "../specs/MarkdownTextView.nitro";
+import type {
+  MarkdownFontWeight,
+  MarkdownTextStyle,
+  MarkdownTheme,
+  NodeStyleOverrides,
+} from "../theme";
+import { normalizeInlineMathContent } from "../utils/math-content";
+import { readTextContent } from "../utils/text-content";
+
+/** Fully resolved text attributes; every run carries all of them. */
+export type TextAttributes = Omit<MarkdownTextRun, "text" | "link">;
+
+/** The text of one paragraph, heading or cell, ready for the native text view. */
+export type TextBlock = {
+  runs: MarkdownTextRun[];
+  /** Hrefs indexed by `MarkdownTextRun.link`. */
+  links: string[];
+  /** The plain text, read by screen readers. */
+  text: string;
+};
+
+const BLACK = 0x000000ff;
+const NO_BACKGROUND = 0;
+
+export const toColor = (value: ColorValue | undefined, fallback: number): number =>
+  value === undefined ? fallback : processColor(value);
+
+export const toFontWeight = (value: MarkdownFontWeight | undefined, fallback: number): number => {
+  if (value === undefined) return fallback;
+  if (value === "normal") return 400;
+  if (value === "bold") return 700;
+  return Number.isFinite(value) ? value : fallback;
+};
+
+/** Merges a text style over resolved attributes. Undefined keys keep the parent value. */
+export const applyTextStyle = (
+  base: TextAttributes,
+  style: MarkdownTextStyle | undefined,
+): TextAttributes => {
+  if (!style) return base;
+  const decoration = style.textDecorationLine;
+  return {
+    color: toColor(style.color, base.color),
+    fontSize: style.fontSize ?? base.fontSize,
+    fontWeight: toFontWeight(style.fontWeight, base.fontWeight),
+    italic: style.fontStyle === undefined ? base.italic : style.fontStyle === "italic",
+    monospace: base.monospace,
+    fontFamily: style.fontFamily ?? base.fontFamily,
+    strikethrough:
+      decoration === undefined ? base.strikethrough : decoration.includes("line-through"),
+    underline: decoration === undefined ? base.underline : decoration.includes("underline"),
+    background: toColor(style.backgroundColor, base.background),
+  };
+};
+
+/** The attributes of body text, before node styles. */
+export const baseTextAttributes = (theme: MarkdownTheme): TextAttributes => ({
+  color: toColor(theme.colors.text, BLACK),
+  fontSize: theme.fontSizes.m,
+  fontWeight: 400,
+  italic: false,
+  monospace: false,
+  fontFamily: theme.fontFamilies.regular ?? "",
+  strikethrough: false,
+  underline: false,
+  background: NO_BACKGROUND,
+});
+
+export const INLINE_TYPES: ReadonlySet<MarkdownNode["type"]> = new Set([
+  "text",
+  "bold",
+  "italic",
+  "strikethrough",
+  "link",
+  "code_inline",
+  "soft_break",
+  "line_break",
+  "html_inline",
+  "math_inline",
+]);
+
+export const isInlineNode = (node: MarkdownNode): boolean => INLINE_TYPES.has(node.type);
+
+type FlattenContext = {
+  theme: MarkdownTheme;
+  styles: NodeStyleOverrides | undefined;
+  runs: MarkdownTextRun[];
+  links: string[];
+  text: string;
+};
+
+const sameAttributes = (a: MarkdownTextRun, b: TextAttributes, link: number): boolean =>
+  a.link === link &&
+  a.color === b.color &&
+  a.fontSize === b.fontSize &&
+  a.fontWeight === b.fontWeight &&
+  a.italic === b.italic &&
+  a.monospace === b.monospace &&
+  a.fontFamily === b.fontFamily &&
+  a.strikethrough === b.strikethrough &&
+  a.underline === b.underline &&
+  a.background === b.background;
+
+const pushText = (
+  ctx: FlattenContext,
+  text: string,
+  attributes: TextAttributes,
+  link: number,
+): void => {
+  if (text.length === 0) return;
+  ctx.text += text;
+  const previous = ctx.runs[ctx.runs.length - 1];
+  if (previous && sameAttributes(previous, attributes, link)) {
+    previous.text += text;
+    return;
+  }
+  ctx.runs.push({ ...attributes, text, link });
+};
+
+const inlineCodeAttributes = (
+  ctx: FlattenContext,
+  attributes: TextAttributes,
+): TextAttributes => ({
+  ...attributes,
+  monospace: true,
+  fontFamily: ctx.theme.fontFamilies.mono ?? "",
+  fontSize: Math.min(attributes.fontSize, ctx.theme.fontSizes.s),
+  color: toColor(ctx.theme.colors.code, attributes.color),
+  background: toColor(ctx.theme.colors.codeBackground, NO_BACKGROUND),
+});
+
+const visit = (
+  ctx: FlattenContext,
+  node: MarkdownNode,
+  attributes: TextAttributes,
+  link: number,
+): void => {
+  const { styles, theme } = ctx;
+  switch (node.type) {
+    case "text":
+      pushText(ctx, node.content ?? "", applyTextStyle(attributes, styles?.text), link);
+      return;
+    case "soft_break":
+      pushText(ctx, " ", attributes, link);
+      return;
+    case "line_break":
+      pushText(ctx, "\n", attributes, link);
+      return;
+    case "bold":
+      visitChildren(ctx, node, applyTextStyle({ ...attributes, fontWeight: 700 }, styles?.bold), link);
+      return;
+    case "italic":
+      visitChildren(ctx, node, applyTextStyle({ ...attributes, italic: true }, styles?.italic), link);
+      return;
+    case "strikethrough":
+      visitChildren(
+        ctx,
+        node,
+        applyTextStyle({ ...attributes, strikethrough: true }, styles?.strikethrough),
+        link,
+      );
+      return;
+    case "link": {
+      const linkIndex = ctx.links.length;
+      ctx.links.push(node.href ?? "");
+      const linkAttributes = applyTextStyle(
+        { ...attributes, color: toColor(theme.colors.link, attributes.color), underline: true },
+        styles?.link,
+      );
+      visitChildren(ctx, node, linkAttributes, linkIndex);
+      return;
+    }
+    case "code_inline":
+      pushText(
+        ctx,
+        node.content ?? "",
+        applyTextStyle(inlineCodeAttributes(ctx, attributes), styles?.code_inline),
+        link,
+      );
+      return;
+    case "math_inline":
+      // Without a math renderer a formula shows as its TeX source in monospace.
+      pushText(
+        ctx,
+        normalizeInlineMathContent(node.content ?? readTextContent(node)),
+        applyTextStyle(inlineCodeAttributes(ctx, attributes), styles?.math_inline),
+        link,
+      );
+      return;
+    case "html_inline":
+      pushText(
+        ctx,
+        node.content ?? "",
+        applyTextStyle({ ...attributes, color: toColor(theme.colors.textMuted, attributes.color) }, styles?.html_inline),
+        link,
+      );
+      return;
+    default:
+      // A block inside inline content (never produced by the parser): keep its text.
+      visitChildren(ctx, node, attributes, link);
+  }
+};
+
+const visitChildren = (
+  ctx: FlattenContext,
+  node: MarkdownNode,
+  attributes: TextAttributes,
+  link: number,
+): void => {
+  if (!node.children) return;
+  for (const child of node.children) visit(ctx, child, attributes, link);
+};
+
+/**
+ * Turns inline nodes into styled runs for one native text view.
+ * Adjacent runs with the same attributes merge, so plain text is one run.
+ */
+export const flattenInline = (
+  nodes: readonly MarkdownNode[],
+  attributes: TextAttributes,
+  theme: MarkdownTheme,
+  styles: NodeStyleOverrides | undefined,
+  start = 0,
+  end = nodes.length,
+): TextBlock => {
+  const ctx: FlattenContext = { theme, styles, runs: [], links: [], text: "" };
+  for (let index = start; index < end; index += 1) {
+    visit(ctx, nodes[index]!, attributes, -1);
+  }
+  return { runs: ctx.runs, links: ctx.links, text: ctx.text };
+};
+
+/** One run of plain text, for code blocks and other text the parser does not style. */
+export const plainTextBlock = (text: string, attributes: TextAttributes): TextBlock => ({
+  runs: text.length === 0 ? [] : [{ ...attributes, text, link: -1 }],
+  links: [],
+  text,
+});

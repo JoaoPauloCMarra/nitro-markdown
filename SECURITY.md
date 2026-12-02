@@ -4,14 +4,14 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 0.18.x  | ✅ |
+| 0.1.x   | ✅ |
 
 The package follows a rolling support window: only the latest minor release
 line receives security fixes. Older lines are unsupported.
 
 ## Security Model
 
-`react-native-nitro-markdown` renders Markdown that is frequently untrusted
+`nitro-markdown` renders Markdown that is frequently untrusted
 (LLM output, chat messages, user posts). The package's security boundary is
 documented here so app owners can reason about what is and is not guaranteed.
 
@@ -35,7 +35,7 @@ documented here so app owners can reason about what is and is not guaranteed.
 
 ### Links and images
 
-- The built-in link fallback validates URLs before it calls `Linking`.
+- The built-in link fallback validates URLs before it calls `Linking` from `nitro-ui-core`.
   Allowed protocols: `http:`, `https:`, `mailto:`, `tel:`, `sms:`. Other
   schemes (e.g. `javascript:`, `data:`, `file:`, `intent:`) are never opened by
   the package.
@@ -62,17 +62,16 @@ documented here so app owners can reason about what is and is not guaranteed.
   upstream revision and synchronization policy are recorded in
   `cpp/nitromd/UPSTREAM.md`. Upstream security updates require a synchronized
   update of the vendored copy.
-- Runtime peer dependencies (`react-native-nitro-modules`, and the optional
-  `ratex-react-native` used only by the `/math` subpath) are updated on the
-  package's release cadence; see the package `README.md` compatibility table
-  for supported ranges.
+- Runtime dependencies (`nitro-core`, `nitro-ui-core`, `nitro-ui-renderer`)
+  are pinned to exact versions and updated on the package's release cadence;
+  see the `README.md` compatibility table.
 
 ## Reporting a Vulnerability
 
 Report security issues privately through GitHub private vulnerability
 reporting. Do not open a public issue, pull request or discussion:
 
-- https://github.com/JoaoPauloCMarra/react-native-nitro-markdown/security/advisories/new
+- https://github.com/JoaoPauloCMarra/nitro-markdown/security/advisories/new
 
 Include the affected version, the markdown input that triggers the issue, the
 platform (iOS/Android), and a minimal reproducer. You will receive a response

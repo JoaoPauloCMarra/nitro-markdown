@@ -1,6 +1,6 @@
 # Headless parsing
 
-Use the `react-native-nitro-markdown/headless` export when you need AST data,
+Use the `nitro-markdown/headless` export when you need AST data,
 plain-text extraction, indexing, validation, or tests **without rendering UI**.
 It pulls in the native parser only — no React components.
 
@@ -10,7 +10,7 @@ import {
   parseMarkdownWithOptions,
   extractPlainText,
   extractPlainTextWithOptions,
-} from "react-native-nitro-markdown/headless";
+} from "nitro-markdown/headless";
 
 const ast = parseMarkdown("# Title");
 const astWithMath = parseMarkdownWithOptions("Inline $x^2$", { math: true });
@@ -60,12 +60,6 @@ native iOS or Android runtime; it does not run on Node.js, servers, or web.
 > which relies on offsets to reuse nodes. Enabled offsets are JavaScript UTF-16
 > indices and can be passed directly to `String.slice`, including for accented
 > text and emoji.
->
-> Measured in the example app on a ~320 KB document, the no-offset native parse
-> → JSI → `JSON.parse` round trip reduced p50 from **71.3 ms to 47.2 ms** on
-> the iPhone 17 simulator and from **57.0 ms to 37.6 ms** on the Pixel 7
-> emulator. Absolute values vary by device and document; reproduce them in the
-> example benchmark screen.
 
 ## API
 
@@ -109,9 +103,8 @@ exposed. The parser validates the tree and rejects cycles in either mode.
 - **Validation** — assert document structure in tests without a renderer.
 - **Shared application logic** — the same AST shape can drive native and custom UIs.
 - **Pre-parsing** — parse once, then pass the result to `<Markdown sourceAst>`
-  (see [Usage](./usage.md#source-ast-rendering)) to skip parsing on render.
+  (see the [README](../README.md#source-ast-rendering)) to skip parsing on render.
 
 ## See also
 
-- [Usage](./usage.md) — render an AST with `<Markdown sourceAst>`.
-- [API reference](./api-reference.md) — full type listing.
+- [README](../README.md) — render an AST with `<Markdown sourceAst>`.

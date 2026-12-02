@@ -1,8 +1,8 @@
 # Design: Incremental Parsing via md4c Checkpoint/Resume
 
 Status: design proposal (not implemented)
-Scope: `packages/react-native-nitro-markdown` native parser (`cpp/nitromd`, `cpp/core`)
-Related: [Streaming](../streaming.md), [API Reference](../api-reference.md)
+Scope: `packages/nitro-markdown` native parser (`cpp/nitromd`, `cpp/core`)
+Related: [Streaming](../streaming.md)
 
 ## Background
 

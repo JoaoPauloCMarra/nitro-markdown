@@ -1,6 +1,6 @@
 # Third-party notices
 
-`react-native-nitro-markdown` includes source code from the projects below.
+`nitro-markdown` includes source code from the projects below.
 
 ## md4c
 

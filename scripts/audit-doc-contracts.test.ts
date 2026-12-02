@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const packageManifest = JSON.parse(
   readFileSync(
-    new URL("../packages/react-native-nitro-markdown/package.json", import.meta.url),
+    new URL("../packages/nitro-markdown/package.json", import.meta.url),
     "utf8",
   ),
 ) as { version: string };

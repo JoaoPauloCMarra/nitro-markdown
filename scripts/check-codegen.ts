@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -20,7 +18,7 @@ const repositoryDirectory = fileURLToPath(new URL("..", import.meta.url));
 const packageDirectory = join(
   repositoryDirectory,
   "packages",
-  "react-native-nitro-markdown",
+  "nitro-markdown",
 );
 const generatedDirectory = join(packageDirectory, "nitrogen", "generated");
 const nitrogenCommand = join(repositoryDirectory, "node_modules", ".bin", "nitrogen");
@@ -79,14 +77,10 @@ export async function runCodegen(
     MAX_PROCESS_TIMEOUT_MS,
   );
   const before = await snapshotDirectory(targetParent, targetSubdirectory);
-  const temporaryRoot = await mkdtemp(join(tmpdir(), "nitro-markdown-codegen-"));
-  const temporaryGeneratedDirectory = join(temporaryRoot, "generated");
+  // Nitrogen must write to the path that the package's `#nitro/*` import map
+  // names, so codegen runs in place and the original tree is restored after.
   const command = options.command ?? nitrogenCommand;
-  const args = options.args ?? [
-    "--log-level=debug",
-    "--out",
-    temporaryGeneratedDirectory,
-  ];
+  const args = options.args ?? ["--log-level=debug"];
   let processTreeStopped = false;
   let restoreNeeded = true;
   try {
@@ -111,10 +105,9 @@ export async function runCodegen(
       trackedDirectoryChanged ||
       processResult.exitCode !== 0 ||
       processResult.timedOut;
-    const generated = await snapshotDirectory(temporaryRoot, "generated");
     const outputChanges =
       processResult.exitCode === 0 && !processResult.timedOut
-        ? changedFiles(before, generated)
+        ? changedFiles(before, afterCurrent)
         : [];
 
     return {
@@ -129,24 +122,14 @@ export async function runCodegen(
         : processResult.signal ?? undefined,
     };
   } finally {
-    if (processTreeStopped) {
-      try {
-        if (restoreNeeded) {
-          await restoreDirectorySnapshot(
-            targetParent,
-            targetSubdirectory,
-            before,
-          );
-        }
-      } finally {
-        await rm(temporaryRoot, { force: true, recursive: true });
-      }
+    if (processTreeStopped && restoreNeeded) {
+      await restoreDirectorySnapshot(targetParent, targetSubdirectory, before);
     }
   }
 }
 
 async function main(): Promise<number> {
-  console.log("[1/2] Running Nitro codegen in a temporary directory");
+  console.log("[1/2] Running Nitro codegen in place");
   const result = await runCodegen();
 
   if (result.signal) {
@@ -169,12 +152,6 @@ async function main(): Promise<number> {
       )}ms; child terminated${result.forceKilled ? " with SIGKILL" : " with SIGTERM"}.`,
     );
     return result.exitCode;
-  }
-  if (result.trackedDirectoryChanged) {
-    console.error(
-      "Codegen changed the tracked generated directory; the original files were restored.",
-    );
-    return 1;
   }
   if (result.exitCode !== 0) {
     console.error("Codegen failed; the tracked generated directory was unchanged.");

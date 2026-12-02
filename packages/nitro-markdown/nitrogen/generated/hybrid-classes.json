@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "classes": {
+    "MarkdownParser": {
+      "android": {
+        "implementation": {
+          "className": "HybridMarkdownParser",
+          "include": "\"HybridMarkdownParser.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridMarkdownParser",
+          "include": "\"HybridMarkdownParser.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "MarkdownSession": {
+      "android": {
+        "implementation": {
+          "className": "HybridMarkdownSession",
+          "include": "\"HybridMarkdownSession.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridMarkdownSession",
+          "include": "\"HybridMarkdownSession.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "MarkdownTextView": {
+      "android": {
+        "implementation": {
+          "className": "HybridMarkdownTextView"
+        },
+        "language": "kotlin"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridMarkdownTextView"
+        },
+        "language": "swift"
+      }
+    }
+  }
+}

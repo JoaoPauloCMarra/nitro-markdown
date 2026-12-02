@@ -1,0 +1,3 @@
+[test]
+# Mocks the NitroUI and Nitro native boundary before any test module loads.
+preload = ["./src/__tests__/setup.ts"]

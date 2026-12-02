@@ -63,8 +63,8 @@ describe("workflow shape", () => {
     }
   });
 
-  test("pull requests and publish validation run the same release gate", () => {
-    const gate = "bun run release:preflight";
+  test("pull requests and publish validation run the same Linux release gate", () => {
+    const gate = "bun run check:ci";
     const ciRuns = allJobs(ci).flatMap(([, job]) =>
       stepsOf(job).map((step) => step.run),
     );
@@ -162,35 +162,19 @@ describe("dependency cache", () => {
 });
 
 describe("release gate composition", () => {
-  test("release:preflight runs check:ci, example checks and the pack check", () => {
+  test("release:preflight adds the local example builds to check:ci", () => {
     expect(scriptSteps(rootManifest.scripts["release:preflight"]!)).toEqual([
       "bun run check:ci",
-      "bun run example:check",
-      "bun run publish-package:pack-check",
+      "bun run example:ios:build",
+      "bun run example:android:assemble",
     ]);
   });
 
-  test("check:ci builds once through the harness and audits the built package", () => {
-    const steps = scriptSteps(rootManifest.scripts["check:ci"]!);
-    expect(steps).toContain("bun run harness");
-    expect(steps).toContain("bun run audit:package:built");
-    expect(steps).not.toContain("bun run audit:package");
-    expect(steps.indexOf("bun run harness")).toBeLessThan(
-      steps.indexOf("bun run audit:package:built"),
-    );
-  });
-
-  test("the harness builds the package before the audit consumes it", () => {
-    const harness = readText("./harness.js");
-    expect(harness).toContain('"typecheck:public"');
-    expect(rootManifest.scripts["typecheck:public"]).toStartWith(
-      "bun run build &&",
-    );
-  });
-
-  test("audit:package still builds before it audits", () => {
-    expect(rootManifest.scripts["audit:package"]).toBe(
-      "bun run build && bun run audit:package:built",
-    );
+  test("check:ci checks generated bindings, runs check, then audits the pack", () => {
+    expect(scriptSteps(rootManifest.scripts["check:ci"]!)).toEqual([
+      "bun run codegen:check",
+      "bun run check",
+      "bun run audit:package",
+    ]);
   });
 });

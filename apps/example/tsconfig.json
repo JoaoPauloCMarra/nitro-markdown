@@ -1,14 +1,4 @@
 {
-  "extends": "expo/tsconfig.base",
-  "compilerOptions": {
-    "strict": true,
-    "skipLibCheck": true,
-    "types": ["react", "react-native", "node"],
-    "paths": {
-      "react-native-nitro-markdown": [
-        "../../packages/react-native-nitro-markdown/src"
-      ]
-    }
-  },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "include": ["src"]
 }

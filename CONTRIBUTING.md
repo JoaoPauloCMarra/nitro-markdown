@@ -1,59 +1,49 @@
-# Contributing to react-native-nitro-markdown
+# Contributing to nitro-markdown
 
-First off, thank you for considering contributing to Nitro Markdown! It's people like you that make the open-source community such a great place.
+This is a [Bun](https://bun.sh/) workspace with the library in `packages/nitro-markdown` and the NitroUI example app in `apps/example`.
 
-## Development Workflow
+## Prerequisites
 
-This is a monorepo using [Bun](https://bun.sh/) workspaces.
+- Bun (version in the root `package.json` `packageManager` field)
+- iOS: Xcode with an iOS simulator
+- Android: Android Studio with the SDK, NDK and an emulator
 
-### Prerequisites
-
-- [Bun](https://bun.sh/)
-- iOS: Xcode and CocoaPods
-- Android: Android Studio and NDK
-
-### Setup
-
-1. Clone the repository
-2. Run the setup script:
-   ```bash
-   bun run setup
-   ```
-
-This installs dependencies, generates Nitro bindings, and builds the library. The md4c parser is vendored in `packages/react-native-nitro-markdown/cpp/nitromd`; nothing is downloaded.
-
-### Running the Example App
+## Setup
 
 ```bash
-cd apps/example
-bun run ios     # for iOS
-bun run android # for Android
+bun install
 ```
 
-### Making Changes
+The md4c parser is vendored in `packages/nitro-markdown/cpp/nitromd`; nothing is downloaded.
 
-- **Core Logic (C++):** Modified in `packages/react-native-nitro-markdown/cpp`.
-- **JS/React Logic:** Modified in `packages/react-native-nitro-markdown/src`.
-- **Native Bindings:** Defined in `*.nitro.ts` files. Run `bun run codegen` in the package directory to update the generated code.
-
-### Testing
-
-Before submitting a PR, please make sure all tests pass:
+## Example app
 
 ```bash
-bun run test     # Runs the package Jest tests
-bun run test:cpp # Runs C++ unit tests
-bun run check    # Lint, typecheck, JS tests, C++ tests and script tests
+bun run example:ios
+bun run example:android
 ```
 
-## Pull Request Process
+## Making changes
 
-1. Create a new branch for your feature or bugfix.
-2. Ensure the code passes linting and type checking: `bun run lint && bun run typecheck`.
-3. Add tests for any new functionality.
-4. Update the documentation if necessary.
-5. Submit your PR!
+- C++ parser and session: `packages/nitro-markdown/cpp`.
+- Native text view: `packages/nitro-markdown/ios` (Swift) and `packages/nitro-markdown/android` (Kotlin).
+- JS renderer: `packages/nitro-markdown/src`.
+- Nitro specs: `*.nitro.ts`. Run `bun run codegen` after a spec change and commit `nitrogen/generated`.
+
+## Tests
+
+```bash
+bun run check                  # lint, typecheck, unit, script and C++ tests
+bun run example:test:ios       # on-device harness tests (iOS simulator)
+bun run example:test:android   # on-device harness tests (Android emulator)
+```
+
+## Pull requests
+
+1. Create a branch for your change.
+2. Run `bun run check` and the harness tests on both platforms.
+3. Add tests for new behavior and update the docs.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under its MIT License.
+By contributing, you agree that your contributions are licensed under the MIT License.

@@ -1,44 +1,26 @@
-const config = require("eslint-config-expo/flat");
+const tseslint = require("typescript-eslint");
+const reactHooks = require("eslint-plugin-react-hooks");
 
-module.exports = [
-  ...(Array.isArray(config) ? config : [config]),
+module.exports = tseslint.config(
   {
     ignores: [
       "**/node_modules/**",
-      "**/lib/**",
       "**/build/**",
       "**/nitrogen/generated/**",
-      "**/.turbo/**",
-      "**/android/build/**",
-      "**/android/.cxx/**",
-      "**/ios/build/**",
+      "**/.nitro/**",
+      "**/ios/**",
+      "**/android/**",
     ],
   },
+  ...tseslint.configs.recommended,
   {
-    files: ["packages/react-native-nitro-markdown/src/**/*.{ts,tsx}"],
+    files: ["packages/nitro-markdown/src/**/*.{ts,tsx}", "apps/example/src/**/*.{ts,tsx}"],
+    plugins: { "react-hooks": reactHooks },
     rules: {
-      "@typescript-eslint/consistent-type-definitions": "off",
-      "@typescript-eslint/no-non-null-assertion": "off",
-      "react-hooks/error-boundaries": "off",
-      "react-hooks/set-state-in-effect": "off",
-      "react-native/no-unused-styles": "off",
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/consistent-type-imports": "error",
     },
   },
-  {
-    files: ["scripts/**/*.js", "packages/*/scripts/**/*.js"],
-    languageOptions: {
-      sourceType: "script",
-      globals: {
-        Buffer: "readonly",
-        __dirname: "readonly",
-        console: "readonly",
-        module: "readonly",
-        process: "readonly",
-        require: "readonly",
-      },
-    },
-    rules: {
-      "no-console": "off",
-    },
-  },
-];
+);

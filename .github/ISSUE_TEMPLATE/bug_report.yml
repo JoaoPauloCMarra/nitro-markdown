@@ -56,15 +56,15 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Include react-native-nitro-markdown, React Native, react-native-nitro-modules, Expo if used, and OS/toolchain versions.
-      placeholder: "react-native-nitro-markdown x.y.z, RN 0.88.1, Nitro 0.37.2, Expo 58, iOS 26"
+      description: Include nitro-markdown, nitro-ui-renderer, nitro-ui-core, nitro-core, and OS/toolchain versions.
+      placeholder: "nitro-markdown x.y.z, nitro-ui-renderer 0.2.0, nitro-core 1.0.0-alpha, iOS 27"
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Paste relevant redacted Metro, native build, or runtime logs. Do not include secrets.
+      description: Paste relevant redacted bundler, native build, or runtime logs. Do not include secrets.
       render: text
     validations:
       required: false
