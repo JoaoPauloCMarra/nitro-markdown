@@ -130,6 +130,14 @@ describe('edge cases: native parser', () => {
     expect(nodesOf(markdown, 'superscript', all).map(textOf)).toEqual(['2'])
   })
 
+  it('gives the HTML blocks of a details element as siblings of the Markdown inside it', () => {
+    const ast = parseMarkdownWithOptions('<details>\n<summary>S</summary>\n\nHidden **text**\n\n</details>\n', {
+      ...DEFAULT_OPTIONS,
+      html: true,
+    })
+    expect(ast.children?.map((node) => node.type)).toEqual(['html_block', 'paragraph', 'html_block'])
+  })
+
   it('parses every section with valid source offsets', () => {
     for (const section of EDGE_SECTIONS) {
       const ast = parseMarkdownWithOptions(section.markdown, optionsOf(section))
@@ -190,6 +198,28 @@ describe('edge cases: render', () => {
       expect(onError).toHaveBeenCalledTimes(0)
     })
   }
+
+  it('draws HTML blocks as views: a closed details is shorter than an open one', async () => {
+    const heightFor = async (markdown: string): Promise<number> => {
+      const ref = createRef<ViewRef>()
+      await render(
+        <ScrollView>
+          <ScrollViewContent ref={ref as never} layout={{ width: 360 }}>
+            <Markdown options={{ ...DEFAULT_OPTIONS, html: true }}>{markdown}</Markdown>
+          </ScrollViewContent>
+        </ScrollView>,
+      )
+      await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(10))
+      return heightOf(ref)
+    }
+    const body = '\n\nHidden **text** in a paragraph.\n\n- one\n- two\n\n</details>\n'
+    const closed = await heightFor(`<details>\n<summary>Summary</summary>${body}`)
+    const open = await heightFor(`<details open>\n<summary>Summary</summary>${body}`)
+    expect(open).toBeGreaterThan(closed + 60)
+    // An HTML table has rows of cells, so it is taller than its source would be as one line.
+    const table = await heightFor('<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>')
+    expect(table).toBeGreaterThan(100)
+  })
 
   it('renders every section in one document on a narrow screen', async () => {
     const ref = createRef<ViewRef>()

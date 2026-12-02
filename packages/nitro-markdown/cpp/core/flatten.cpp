@@ -74,6 +74,27 @@ std::string trimCopy(const std::string& input) {
 
 } // namespace
 
+/**
+ * Removes a trailing `{#id}` from the text of a heading, with the white space before it.
+ * The id starts with a letter and holds letters, digits and `_ : . -`, as in the renderer.
+ */
+static std::string stripHeadingId(std::string text) {
+    if (text.size() < 4 || text.back() != '}') return text;
+    const size_t open = text.rfind("{#");
+    if (open == std::string::npos || open + 2 >= text.size() - 1) return text;
+    const auto isLetter = [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); };
+    if (!isLetter(text[open + 2])) return text;
+    for (size_t index = open + 3; index < text.size() - 1; index += 1) {
+        const char ch = text[index];
+        const bool allowed = isLetter(ch) || (ch >= '0' && ch <= '9') || ch == '_' || ch == ':' || ch == '.' || ch == '-';
+        if (!allowed) return text;
+    }
+    size_t end = open;
+    while (end > 0 && (text[end - 1] == ' ' || text[end - 1] == '\t')) end -= 1;
+    text.erase(end);
+    return text;
+}
+
 std::string flattenNodeText(const std::shared_ptr<MarkdownNode>& node) {
     struct Frame {
         std::shared_ptr<MarkdownNode> node;
@@ -129,8 +150,10 @@ std::string flattenNodeText(const std::shared_ptr<MarkdownNode>& node) {
                         ? *current->alt
                         : current->title.value_or("");
                     break;
-                case NodeType::Paragraph:
                 case NodeType::Heading:
+                    value = stripHeadingId(trimCopy(frame.childrenText)) + "\n\n";
+                    break;
+                case NodeType::Paragraph:
                 case NodeType::Blockquote:
                     value = trimCopy(frame.childrenText) + "\n\n";
                     break;

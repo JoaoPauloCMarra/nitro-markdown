@@ -15,6 +15,16 @@
     "expected": "Section\n\n"
   },
   {
+    "name": "heading-id",
+    "markdown": "## Install {#install-1.2}",
+    "expected": "Install\n\n"
+  },
+  {
+    "name": "heading-braces-that-are-not-an-id",
+    "markdown": "## Use {braces} {#1x}",
+    "expected": "Use {braces} {#1x}\n\n"
+  },
+  {
     "name": "paragraph",
     "markdown": "Hello world",
     "expected": "Hello world\n\n"

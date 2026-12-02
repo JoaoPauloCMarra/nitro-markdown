@@ -36,7 +36,15 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `definitionLists` prop: a line, then lines that start with `: `, draw as a bold term and indented definitions. Off by default.
 - `emojiShortcodes(extra?)`: a plugin that draws `:rocket:` as its emoji. `DEFAULT_EMOJI_SHORTCODES` is its table.
 - A trailing `{#id}` in a heading does not show.
-- A right-to-left list item has its marker at the right.
+- A right-to-left list item has its marker at the right, and a list inside it indents from the right.
+- With `options.html`, a block of HTML draws as the Markdown it stands for: headings, paragraphs, lists, tables, quotes, code, rules, images and `<p align>`. Before, it showed as source. Scripts, styles and comments show nothing.
+- With `options.html`, `<details>` is a summary line that shows and hides its content on a tap, with Markdown between the tags. New node types `details` and `details_summary`, and a `Details` renderer.
+- With `options.html`, inline `<a href>` is a link, inline `<img>` shows its alt text, and an inline tag with no meaning shows its text and not its source.
+- A press on a footnote reference opens the note under the text, after `onLinkPress`; return `false` to keep it closed.
+- `alertTitles` prop: the titles of GitHub alerts in another language.
+- Plain-text extraction leaves out a trailing `{#id}` of a heading.
+- iOS: a tap within 10 points of a link counts as a tap on it, so a short link such as a footnote number can be pressed.
+- Android: raised and lowered text in a text view with the natural line height is not clipped.
 
 ### Changed
 

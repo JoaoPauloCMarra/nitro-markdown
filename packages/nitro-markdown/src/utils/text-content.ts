@@ -2,6 +2,21 @@ import { MarkdownError } from "../errors";
 import type { MarkdownNode } from "../headless";
 
 const MAX_TEXT_READ_NODES = 2_000_000;
+const HEADING_ID_NAME = /^[A-Za-z][\w:.-]*$/;
+
+/**
+ * Removes a trailing `{#id}` from the text of a heading, with the spaces before it.
+ * The same rule as `stripHeadingId` in cpp/core/flatten.cpp. No regex over the whole
+ * text: a long run of spaces would make one backtrack.
+ */
+export const stripHeadingIdText = (text: string): string => {
+  if (!text.endsWith("}")) return text;
+  const open = text.lastIndexOf("{#");
+  if (open < 0 || !HEADING_ID_NAME.test(text.slice(open + 2, -1))) return text;
+  let end = open;
+  while (end > 0 && (text[end - 1] === " " || text[end - 1] === "\t")) end -= 1;
+  return text.slice(0, end);
+};
 
 const textReadBudgetError = (): MarkdownError =>
   new MarkdownError(
@@ -100,8 +115,11 @@ export const readFlattenedText = (node: MarkdownNode): string => {
     } else {
       const childrenText = frame.parts.join("");
       switch (current.type) {
-        case "paragraph":
         case "heading":
+          // A trailing `{#id}` names the heading; it is not text.
+          value = `${stripHeadingIdText(childrenText.trim())}\n\n`;
+          break;
+        case "paragraph":
         case "blockquote":
           value = `${childrenText.trim()}\n\n`;
           break;

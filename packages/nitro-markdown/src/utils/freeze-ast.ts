@@ -45,6 +45,8 @@ const NODE_TYPES: ReadonlySet<MarkdownNodeType> = new Set([
   "footnote_reference",
   "footnote_section",
   "footnote_definition",
+  "details",
+  "details_summary",
 ]);
 
 const NODE_KEYS: ReadonlySet<string> = new Set([

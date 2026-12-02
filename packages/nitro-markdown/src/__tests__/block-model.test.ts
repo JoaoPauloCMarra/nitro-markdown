@@ -12,6 +12,7 @@ import {
   readDefinitionList,
   stripHeadingId,
 } from "../render/block-model";
+import { stripHeadingIdText } from "../utils/text-content";
 
 const text = (content: string): MarkdownNode => ({ type: "text", content });
 const image: MarkdownNode = { type: "image", href: "https://a.b/i.png", alt: "badge" };
@@ -114,6 +115,25 @@ describe("stripHeadingId", () => {
     const plain = [text("Braces {not an id}")];
     expect(stripHeadingId(plain)).toBe(plain);
     expect(stripHeadingId([])).toEqual([]);
+  });
+});
+
+describe("stripHeadingIdText", () => {
+  it("follows the same rule as the native plain-text extraction", () => {
+    expect(stripHeadingIdText("Install {#install-1.2}")).toBe("Install");
+    expect(stripHeadingIdText("Install\t {#a}")).toBe("Install");
+    expect(stripHeadingIdText("{#only}")).toBe("");
+    for (const kept of ["Use {braces} {#1x}", "No id {#}", "Open {#a", "a {#a b}", "a {#a}b"]) {
+      expect(stripHeadingIdText(kept)).toBe(kept);
+    }
+  });
+
+  it("reads a long run of spaces in bounded time", () => {
+    const started = performance.now();
+    stripHeadingIdText(`a${" ".repeat(200000)}b`);
+    stripHeadingIdText(`a${" ".repeat(200000)}b}`);
+    stripHeadingIdText(`a${" ".repeat(200000)}{#x}`);
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
 

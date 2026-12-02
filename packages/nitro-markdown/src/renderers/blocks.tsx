@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+  type ReactNode,
+} from "react";
 import { Linking } from "nitro-ui-core";
 import { Image as NativeImage, TapGestureRecognizer, View } from "nitro-ui-renderer";
 import { ImageLoader, type Image as LoadedImage } from "nitro-ui-renderer/hybrids";
@@ -6,6 +16,7 @@ import { useMarkdownContext, type LinkPressHandler } from "../MarkdownContext";
 import { MarkdownTextView } from "../render/MarkdownTextView";
 import type { AlertKind } from "../render/block-model";
 import {
+  FOOTNOTE_HREF_PREFIX,
   applyTextStyle,
   isRtlText,
   plainTextBlock,
@@ -64,6 +75,9 @@ type TextBlockViewProps = {
   style?: StyleProps;
 };
 
+/** Draws the footnote with a label, for the note that opens under a pressed reference. */
+export const FootnoteNoteContext = createContext<((label: string) => ReactNode) | null>(null);
+
 /** The native text view for one paragraph, heading or cell. */
 export const TextBlockView: FC<TextBlockViewProps> = ({
   block,
@@ -73,17 +87,34 @@ export const TextBlockView: FC<TextBlockViewProps> = ({
   layout,
   style,
 }) => {
-  const { onLinkPress } = useMarkdownContext();
+  const { onLinkPress, theme } = useMarkdownContext();
+  const renderNote = useContext(FootnoteNoteContext);
+  // The label of the footnote that shows under this text.
+  const [openNote, setOpenNote] = useState<string | null>(null);
   const { links } = block;
   const handleLinkPress = useCallback(
     (index: number) => {
       const href = links[index];
-      if (href !== undefined) void pressLink(href, onLinkPress);
+      if (href === undefined) return;
+      if (!renderNote || !href.startsWith(FOOTNOTE_HREF_PREFIX)) {
+        void pressLink(href, onLinkPress);
+        return;
+      }
+      const label = href.slice(FOOTNOTE_HREF_PREFIX.length);
+      // The view cannot scroll its parent to the note, so the note opens here.
+      void Promise.resolve(onLinkPress?.(href)).then(
+        (result) => {
+          if (result !== false) setOpenNote((current) => (current === label ? null : label));
+        },
+        (error: unknown) => {
+          if (isDev()) console.warn("[NitroMarkdown] Link press handler failed:", error);
+        },
+      );
     },
-    [links, onLinkPress],
+    [links, onLinkPress, renderNote],
   );
   if (block.runs.length === 0) return null;
-  return (
+  const text = (
     <MarkdownTextView
       runs={block.runs}
       lineHeight={lineHeight}
@@ -95,6 +126,19 @@ export const TextBlockView: FC<TextBlockViewProps> = ({
       {...(layout ? { layout } : {})}
       {...(style ? { style } : {})}
     />
+  );
+  const note = openNote !== null && renderNote ? renderNote(openNote) : null;
+  if (!note) return text;
+  return (
+    <>
+      {text}
+      <View
+        layout={{ paddingHorizontal: theme.spacing.m, paddingTop: theme.spacing.s, marginBottom: theme.spacing.s }}
+        style={{ background: theme.colors.surfaceLight ?? "transparent", cornerRadius: theme.borderRadius.s }}
+      >
+        {note}
+      </View>
+    </>
   );
 };
 
@@ -145,7 +189,7 @@ type BlockquoteProps = {
 };
 
 export const Blockquote: FC<BlockquoteProps> = ({ children, nodeStyle, alert, attributes }) => {
-  const { theme } = useMarkdownContext();
+  const { theme, alertTitles } = useMarkdownContext();
   // A theme without alert colors uses the default palette.
   const accent = alert
     ? (theme.colors.alerts?.[alert] ?? defaultMarkdownTheme.colors.alerts?.[alert])
@@ -153,14 +197,14 @@ export const Blockquote: FC<BlockquoteProps> = ({ children, nodeStyle, alert, at
   const title = useMemo(
     () =>
       alert && attributes
-        ? plainTextBlock(ALERT_TITLES[alert], {
+        ? plainTextBlock(alertTitles?.[alert] ?? ALERT_TITLES[alert], {
             ...attributes,
             fontWeight: 600,
             italic: false,
             color: toColor(accent, attributes.color),
           })
         : null,
-    [alert, attributes, accent],
+    [alert, attributes, accent, alertTitles],
   );
   return (
     <View
@@ -188,6 +232,58 @@ export const Blockquote: FC<BlockquoteProps> = ({ children, nodeStyle, alert, at
         ) : null}
         {children}
       </View>
+    </View>
+  );
+};
+
+type DetailsProps = {
+  summary: TextBlock;
+  /** Shows the content from the start, as the `open` attribute does. */
+  open: boolean;
+  attributes: TextAttributes;
+  children?: ReactNode;
+  nodeStyle?: MarkdownNodeStyle;
+};
+
+const DETAILS_MARKER_WIDTH = 22;
+
+/** An HTML `<details>`: a summary line that shows and hides the content on a tap. */
+export const Details: FC<DetailsProps> = ({ summary, open, attributes, children, nodeStyle }) => {
+  const { theme } = useMarkdownContext();
+  const [shown, setShown] = useState(open);
+  // A stream can add the `open` attribute after the first render.
+  useEffect(() => setShown(open), [open]);
+  const tap = useMemo(() => {
+    const recognizer = new TapGestureRecognizer();
+    recognizer.onTap = () => setShown((current) => !current);
+    return recognizer;
+  }, []);
+  const marker = useMemo(
+    () => plainTextBlock(shown ? "▾" : "▸", { ...attributes, color: toColor(theme.colors.accent, attributes.color) }),
+    [shown, attributes, theme],
+  );
+  const lineHeight = lineHeightFor(attributes, undefined);
+  return (
+    <View
+      layout={blockLayout({ marginBottom: theme.spacing.l }, nodeStyle)}
+      style={blockStyle(undefined, nodeStyle)}
+    >
+      <View gestureRecognizers={[tap]} layout={{ flexDirection: "row", alignItems: "flex-start" }}>
+        <TextBlockView
+          block={marker}
+          lineHeight={lineHeight}
+          textAlign="center"
+          layout={{ minWidth: DETAILS_MARKER_WIDTH, marginRight: theme.spacing.s }}
+        />
+        <View layout={{ flex: 1, minWidth: 0 }}>
+          <TextBlockView block={summary} lineHeight={lineHeight} />
+        </View>
+      </View>
+      {shown ? (
+        <View layout={{ marginLeft: DETAILS_MARKER_WIDTH + theme.spacing.s, marginTop: theme.spacing.s }}>
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 };

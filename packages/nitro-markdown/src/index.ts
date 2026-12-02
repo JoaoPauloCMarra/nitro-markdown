@@ -86,6 +86,7 @@ export type {
 
 export {
   Blockquote,
+  Details,
   CodeBlock,
   HorizontalRule,
   Image,
@@ -109,6 +110,8 @@ export { FOOTNOTE_HREF_PREFIX } from "./render/text-runs";
 export type { TextAttributes, TextBlock } from "./render/text-runs";
 export type { MarkdownBaseline, MarkdownTextAlign, MarkdownTextRun } from "./specs/MarkdownTextView.nitro";
 export { DEFAULT_EMOJI_SHORTCODES, emojiShortcodes } from "./plugins/emoji-shortcodes";
+export { htmlToAst } from "./utils/html-to-ast";
+export type { AlertKind } from "./render/block-model";
 
 export { createMarkdownSession } from "./MarkdownSession";
 export type { MarkdownSession } from "./MarkdownSession";
