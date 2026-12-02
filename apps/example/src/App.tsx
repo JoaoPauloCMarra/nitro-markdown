@@ -10,7 +10,7 @@ import {
   StylesScreen,
   VirtualizedScreen,
 } from './screens'
-import { Button, Divider, Label, MeshField, PillRow, Tag, Type, palette } from './ui'
+import { Button, Label, MeshField, PillRow, Tag, Type, palette } from './ui'
 
 const TABS = [
   { id: 'render', title: 'Render', code: '<Markdown />', Screen: RenderScreen },
@@ -51,7 +51,6 @@ export function App() {
             <Button key={entry.id} title={entry.title} active={entry.id === tab} onPress={() => setTab(entry.id)} />
           ))}
         </PillRow>
-        <Divider />
       </View>
       <Active />
     </View>

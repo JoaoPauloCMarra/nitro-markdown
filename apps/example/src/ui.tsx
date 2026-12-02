@@ -46,7 +46,7 @@ export function Type({ children, size, weight = 400, color = palette.text, mono 
 
 export function Label({ children, layout }: { children: string; layout?: ViewProps['layout'] }) {
   return (
-    <Type size={11} weight={500} color={palette.muted} mono layout={layout}>
+    <Type size={11} weight={500} color={palette.periwinkle} mono layout={layout}>
       {children.toUpperCase()}
     </Type>
   )
@@ -109,11 +109,6 @@ export function Status({ children }: { children: string }) {
   )
 }
 
-export function Divider() {
-  return <View layout={{ height: 1 }} style={{ background: palette.royal }} />
-}
-
-
 /**
  * The gradient field behind the header, from edge to edge and under the status
  * bar. NitroUI draws linear gradients only, so two layers stand in for a mesh:
@@ -126,10 +121,10 @@ export function MeshField({ children, layout }: { children: ReactNode; layout?: 
       style={{
         background: {
           type: 'linear-gradient',
-          colors: [palette.ink, palette.royal, palette.iris, palette.periwinkle],
-          locations: [0.1, 0.6, 0.88, 1],
-          start: { x: 0, y: 0.7 },
-          end: { x: 1, y: 0.1 },
+          colors: [palette.ink, palette.royal, palette.periwinkle, palette.iris],
+          locations: [0.05, 0.42, 0.72, 1],
+          start: { x: 0, y: 0.75 },
+          end: { x: 1, y: 0.15 },
         },
       }}
     >
@@ -138,7 +133,7 @@ export function MeshField({ children, layout }: { children: ReactNode; layout?: 
         style={{
           background: {
             type: 'linear-gradient',
-            colors: ['rgba(21, 23, 53, 0)', 'rgba(21, 23, 53, 0.35)', palette.ink],
+            colors: ['rgba(21, 23, 53, 0.1)', 'rgba(21, 23, 53, 0.3)', palette.ink],
             locations: [0, 0.55, 1],
           },
         }}

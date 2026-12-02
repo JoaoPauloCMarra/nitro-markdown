@@ -78,12 +78,34 @@ const theme = darkMarkdownTheme;
 | minimal | minimal |
 `
 
+const LIGHT_DOC = `## Default theme
+
+The light theme, with a [link](https://nitro-ui.com) and \`inline code\`.
+
+- A list item
+- [x] A task
+
+> [!WARNING]
+> An alert on the raised surface.
+
+\`\`\`ts
+const theme = defaultMarkdownTheme;
+\`\`\`
+
+| Theme | Surface |
+| :-- | --: |
+| default | white |
+`
+
 export function StylesScreen() {
   return (
     <Screen>
       <Markdown theme={THEME} styles={STYLE_OVERRIDES} highlightCode>
         {STYLES_DOC}
       </Markdown>
+      <View layout={{ marginTop: 24, padding: 16 }} style={{ background: '#ffffff', cornerRadius: 12 }}>
+        <Markdown options={PARSER_OPTIONS} highlightCode>{LIGHT_DOC}</Markdown>
+      </View>
       <View layout={{ marginTop: 24, padding: 12 }} style={{ background: palette.periwinkle, cornerRadius: 12 }}>
         <Markdown stylingStrategy="minimal">{'## Minimal strategy\n\nNo spacing, **system** colors.'}</Markdown>
       </View>
@@ -192,7 +214,10 @@ export function EdgeScreen() {
   const [streamed, setStreamed] = useState(false)
   const [result, setResult] = useState('parsing')
   const [pressed, setPressed] = useState('none')
-  const section = EDGE_SECTIONS.find((entry) => entry.id === id) ?? EDGE_SECTIONS[0]!
+  const index = Math.max(0, EDGE_SECTIONS.findIndex((entry) => entry.id === id))
+  const section = EDGE_SECTIONS[index]!
+  const step = (by: number) =>
+    setId(EDGE_SECTIONS[(index + by + EDGE_SECTIONS.length) % EDGE_SECTIONS.length]!.id)
   const options = section.options ?? PARSER_OPTIONS
   // Small chunks cut every construct in half at some point.
   const chunks = useMemo(() => chunksOf(section.markdown, 7), [section])
@@ -208,9 +233,10 @@ export function EdgeScreen() {
     <View layout={{ flex: 1 }}>
       <Controls>
         <PillRow>
-          {EDGE_SECTIONS.map((entry) => (
-            <Button key={entry.id} title={entry.title} active={entry.id === id} onPress={() => setId(entry.id)} />
-          ))}
+          {/* One row for 13 pages: a pill per page took four rows of the screen. */}
+          <Button title="Prev" onPress={() => step(-1)} />
+          <Button title={`${section.title} ${index + 1}/${EDGE_SECTIONS.length}`} active onPress={() => step(1)} />
+          <Button title="Next" onPress={() => step(1)} />
           <Button title={streamed ? 'Static' : 'Stream it'} onPress={() => setStreamed((current) => !current)} />
         </PillRow>
         <Status>{`edge ${id} ${streamed ? 'stream' : result}`}</Status>
