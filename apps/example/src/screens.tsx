@@ -15,9 +15,11 @@ import {
 } from 'nitro-markdown'
 import { ALL_EDGE_CASES, EDGE_PLUGINS, EDGE_SECTIONS } from './edge-cases'
 import { COMPLEX_MARKDOWN, CUSTOM_RENDER_COMPONENTS, EDGE_CASE_MARKDOWN } from './markdown-test-data'
-import { Button, Screen, Status, colors } from './ui'
+import { Button, Controls, PillRow, Screen, Status, Type, palette } from './ui'
 
 const PARSER_OPTIONS = { gfm: true, math: true } as const
+// The app has a dark indigo ground, so every document uses the dark theme.
+const THEME = darkMarkdownTheme
 
 export function RenderScreen() {
   const [result, setResult] = useState('parsing')
@@ -30,10 +32,16 @@ export function RenderScreen() {
     return false
   }, [])
   return (
-    <Screen>
-      <Status>{`render ${result}`}</Status>
-      <Status>{`link ${pressed}`}</Status>
+    <Screen
+      header={
+        <Controls>
+          <Status>{`render ${result}`}</Status>
+          <Status>{`link ${pressed}`}</Status>
+        </Controls>
+      }
+    >
       <Markdown
+        theme={THEME}
         options={PARSER_OPTIONS}
         highlightCode
         onParseComplete={onParseComplete}
@@ -46,17 +54,17 @@ export function RenderScreen() {
 }
 
 const STYLE_OVERRIDES: NodeStyleOverrides = {
-  heading: { color: '#f472b6', fontWeight: 800, layout: { marginTop: 12 } },
+  heading: { color: '#a8aef0', fontWeight: 800, layout: { marginTop: 12 } },
   paragraph: { lineHeight: 26 },
-  link: { color: '#22d3ee', textDecorationLine: 'none' },
-  code_inline: { color: '#facc15', backgroundColor: '#1e293b' },
-  blockquote: { fontStyle: 'italic', style: { background: '#312e81' } },
-  code_block: { style: { cornerRadius: 0, background: '#020617' } },
+  link: { color: '#f4f5ff', textDecorationLine: 'underline' },
+  code_inline: { color: '#151735', backgroundColor: '#a8aef0' },
+  blockquote: { fontStyle: 'italic', style: { background: '#3b3f8c' } },
+  code_block: { style: { cornerRadius: 0, background: '#0e1028' } },
 }
 
 const STYLES_DOC = `# Styled heading
 
-A paragraph with a [cyan link](https://nitro-ui.com) and \`yellow code\`.
+A paragraph with a [white link](https://nitro-ui.com) and \`inverted code\`.
 
 > An italic quote on indigo.
 
@@ -72,52 +80,49 @@ const theme = darkMarkdownTheme;
 
 export function StylesScreen() {
   return (
-    <View layout={{ flex: 1 }} style={{ background: '#0f172a' }}>
-      <Screen>
-        <Markdown theme={darkMarkdownTheme} styles={STYLE_OVERRIDES} highlightCode>
-          {STYLES_DOC}
-        </Markdown>
-        <View layout={{ marginTop: 24, padding: 12 }} style={{ background: '#ffffff', cornerRadius: 8 }}>
-          <Markdown stylingStrategy="minimal">{'## Minimal strategy\n\nNo spacing, **system** colors.'}</Markdown>
-        </View>
-      </Screen>
-    </View>
+    <Screen>
+      <Markdown theme={THEME} styles={STYLE_OVERRIDES} highlightCode>
+        {STYLES_DOC}
+      </Markdown>
+      <View layout={{ marginTop: 24, padding: 12 }} style={{ background: palette.periwinkle, cornerRadius: 12 }}>
+        <Markdown stylingStrategy="minimal">{'## Minimal strategy\n\nNo spacing, **system** colors.'}</Markdown>
+      </View>
+    </Screen>
   )
 }
 
 const CUSTOM_RENDERERS: CustomRenderers = {
   heading: ({ children, level }) => (
-    <View layout={{ marginVertical: 8, padding: 10 }} style={{ background: '#eef2ff', cornerRadius: 10 }}>
-      <Text color="#4338ca" fontSize={10} fontWeight="bold">{`H${level}`}</Text>
+    <View layout={{ marginVertical: 8, padding: 12, gap: 4 }} style={{ background: palette.navy, cornerRadius: 12 }}>
+      <Type size={11} weight={500} color={palette.muted} mono>{`H${level}`}</Type>
       {children}
     </View>
   ),
   blockquote: ({ children }) => (
-    <View layout={{ marginVertical: 8, padding: 12, borderWidth: 1 }} style={{ background: '#ecfeff', borderColor: '#06b6d4', cornerRadius: 12 }}>
-      <Text color="#0e7490" fontWeight="bold">ℹ️ Info</Text>
+    <View layout={{ marginVertical: 8, padding: 12, gap: 4, borderWidth: 1 }} style={{ borderColor: palette.iris, cornerRadius: 12 }}>
+      <Type size={11} weight={500} color={palette.periwinkle} mono>INFO</Type>
       {children}
     </View>
   ),
   image: ({ alt, url }) => (
-    <View layout={{ marginVertical: 8, padding: 12 }} style={{ background: '#f1f5f9', cornerRadius: 12 }}>
-      <Text fontWeight="bold">{`🖼 ${alt ?? 'image'}`}</Text>
-      <Text color={colors.muted} fontSize={12} numberOfLines={1}>{url}</Text>
+    <View layout={{ marginVertical: 8, padding: 12, gap: 4 }} style={{ background: palette.navy, cornerRadius: 12 }}>
+      <Text color={palette.text} fontWeight="bold">{alt ?? 'image'}</Text>
+      <Text color={palette.muted} fontSize={12} numberOfLines={1}>{url}</Text>
     </View>
   ),
-  horizontal_rule: () => <View layout={{ height: 4, marginVertical: 12 }} style={{ background: '#f472b6', cornerRadius: 2 }} />,
-  list_item: ({ children }) => (
-    <View layout={{ flex: 1, flexDirection: 'row', gap: 6 }}>
-      <Text color="#f472b6" fontWeight="bold">▸</Text>
-      <View layout={{ flex: 1 }}>{children}</View>
-    </View>
-  ),
+  horizontal_rule: () => <View layout={{ height: 4, marginVertical: 12 }} style={{ background: palette.iris, cornerRadius: 2 }} />,
 }
 
 export function CustomScreen() {
   return (
-    <Screen>
-      <Markdown renderers={CUSTOM_RENDERERS}>{CUSTOM_RENDER_COMPONENTS}</Markdown>
-      <Status>custom renderers: heading, blockquote, image, horizontal_rule</Status>
+    <Screen
+      header={
+        <Controls>
+          <Status>renderers heading, blockquote, image, horizontal_rule</Status>
+        </Controls>
+      }
+    >
+      <Markdown theme={THEME} renderers={CUSTOM_RENDERERS}>{CUSTOM_RENDER_COMPONENTS}</Markdown>
     </Screen>
   )
 }
@@ -161,13 +166,15 @@ export function MathScreen() {
   return (
     <Screen
       header={
-        <View layout={{ flexDirection: 'row', gap: 8, padding: 16, alignItems: 'center' }}>
-          <Button title="Stream it" onPress={() => setStreamed(true)} />
+        <Controls>
+          <PillRow>
+            <Button title="Stream it" onPress={() => setStreamed(true)} />
+          </PillRow>
           <Status>math static</Status>
-        </View>
+        </Controls>
       }
     >
-      <Markdown options={PARSER_OPTIONS}>{MATH_DOC}</Markdown>
+      <Markdown theme={THEME} options={PARSER_OPTIONS}>{MATH_DOC}</Markdown>
     </Screen>
   )
 }
@@ -199,22 +206,23 @@ export function EdgeScreen() {
   }, [])
   return (
     <View layout={{ flex: 1 }}>
-      <View layout={{ gap: 8, padding: 12 }}>
-        <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <Controls>
+        <PillRow>
           {EDGE_SECTIONS.map((entry) => (
             <Button key={entry.id} title={entry.title} active={entry.id === id} onPress={() => setId(entry.id)} />
           ))}
           <Button title={streamed ? 'Static' : 'Stream it'} onPress={() => setStreamed((current) => !current)} />
-        </View>
+        </PillRow>
         <Status>{`edge ${id} ${streamed ? 'stream' : result}`}</Status>
         <Status>{`link ${pressed}`}</Status>
-      </View>
+      </Controls>
       {streamed ? (
         <StreamPanel key={id} chunks={chunks} options={options} />
       ) : (
         // A new key per section starts each one at the top.
         <Screen key={id}>
           <Markdown
+            theme={THEME}
             options={options}
             plugins={EDGE_PLUGINS}
             definitionLists
@@ -258,14 +266,17 @@ function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly st
   return (
     <Screen
       header={
-        <View layout={{ flexDirection: 'row', gap: 8, padding: 16, alignItems: 'center' }}>
-          <Button title={state.running ? 'Streaming…' : 'Start stream'} onPress={start} />
+        <Controls>
+          <PillRow>
+            <Button title={state.running ? 'Streaming…' : 'Start stream'} onPress={start} />
+          </PillRow>
           <Status>{`stream ${done ? 'done' : state.running ? 'running' : 'idle'} chunks=${state.index}/${chunks.length}`}</Status>
-        </View>
+        </Controls>
       }
     >
       <MarkdownStream
         session={session}
+        theme={THEME}
         streaming={state.running}
         options={options}
         plugins={EDGE_PLUGINS}
@@ -321,7 +332,8 @@ const quantile = (values: number[], q: number) => {
 
 export function BenchScreen() {
   const [state, setState] = useState<BenchState>({ kind: 'idle' })
-  const [summary, setSummary] = useState('bench idle')
+  // One status row per line: a label, a space, then the value.
+  const [summary, setSummary] = useState<readonly string[]>(['bench idle'])
   const startRef = useRef(0)
   const samples = useRef({ parseMs: 0, mount: [] as number[], append: [] as number[] })
 
@@ -330,7 +342,7 @@ export function BenchScreen() {
     const t0 = performance.now()
     for (let i = 0; i < PARSE_RUNS; i += 1) parseMarkdownWithOptions(doc, { gfm: true, math, sourceOffsets: false })
     samples.current = { parseMs: (performance.now() - t0) / PARSE_RUNS, mount: [], append: [] }
-    setSummary(`bench ${id} running`)
+    setSummary([`bench ${id} running`])
     startRef.current = performance.now()
     setState({ kind: 'mount', id, run: 0 })
   }, [])
@@ -352,10 +364,16 @@ export function BenchScreen() {
       setState({ kind: 'mount', id: state.id, run: state.run + 1 })
       return
     }
-    const ms = (value: number) => value.toFixed(1)
-    setSummary(
-      `bench ${state.id} parse_ms=${samples.current.parseMs.toFixed(2)} mount_cold=${ms(mount[0] ?? 0)} mount_p50=${ms(quantile(mount.slice(1), 0.5))} mount_p90=${ms(quantile(mount.slice(1), 0.9))} append_p50=${ms(quantile(append, 0.5))} append_p90=${ms(quantile(append, 0.9))}`,
-    )
+    const ms = (value: number) => `${value.toFixed(1)} ms`
+    setSummary([
+      `bench ${state.id} done`,
+      `parse ${samples.current.parseMs.toFixed(2)} ms`,
+      `mount_cold ${ms(mount[0] ?? 0)}`,
+      `mount_p50 ${ms(quantile(mount.slice(1), 0.5))}`,
+      `mount_p90 ${ms(quantile(mount.slice(1), 0.9))}`,
+      `append_p50 ${ms(quantile(append, 0.5))}`,
+      `append_p90 ${ms(quantile(append, 0.9))}`,
+    ])
     setState({ kind: 'idle' })
   }, [state])
 
@@ -363,20 +381,24 @@ export function BenchScreen() {
   return (
     <Screen
       header={
-        <View layout={{ gap: 8, padding: 16 }}>
-          <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Controls>
+          <PillRow>
             {(Object.keys(BENCH_CASES) as BenchCase[]).map((id) => (
               <Button key={id} title={`Bench ${id}`} onPress={() => run(id)} />
             ))}
+          </PillRow>
+          <View layout={{ gap: 6 }}>
+            {summary.map((line) => (
+              <Status key={line}>{line}</Status>
+            ))}
           </View>
-          <Status>{summary}</Status>
-        </View>
+        </Controls>
       }
     >
       {active && state.kind !== 'idle' ? (
         // A new key per run mounts the document from nothing.
         <RenderProbe key={state.run} onCommit={onCommit}>
-          <Markdown options={{ gfm: true, math: active.math }}>
+          <Markdown theme={THEME} options={{ gfm: true, math: active.math }}>
             {state.kind === 'mount' ? active.doc : `${active.doc}\n\nOne more paragraph appended.`}
           </Markdown>
         </RenderProbe>
@@ -388,9 +410,13 @@ export function BenchScreen() {
 export function VirtualizedScreen() {
   const doc = useMemo(() => Array.from({ length: 40 }, (_, i) => `## Section ${i + 1}\n\n${COMPLEX_MARKDOWN.slice(0, 600)}`).join('\n\n'), [])
   return (
-    <View layout={{ flex: 1, padding: 16 }}>
-      <Status>virtualized List document</Status>
-      <Markdown virtualize options={PARSER_OPTIONS}>{doc}</Markdown>
+    <View layout={{ flex: 1 }}>
+      <Controls>
+        <Status>virtualized List document</Status>
+      </Controls>
+      <View layout={{ flex: 1, paddingHorizontal: 16 }}>
+        <Markdown theme={THEME} virtualize options={PARSER_OPTIONS}>{doc}</Markdown>
+      </View>
     </View>
   )
 }

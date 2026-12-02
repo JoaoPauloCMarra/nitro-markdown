@@ -1,23 +1,35 @@
 # nitro-markdown
 
-Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps. A vendored C++ [md4c](https://github.com/mity/md4c) parser builds the AST; each paragraph renders as one native text view (`UITextView` on iOS, `TextView` on Android).
+Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps on iOS and Android.
 
-- CommonMark and GitHub Flavored Markdown: tables, task lists, strikethrough, autolinks.
-- Streaming for LLM and chat output, with a native session buffer and stable AST node reuse.
-- Headless AST and plain-text extraction.
-- Themes, per-node styles and custom block renderers.
-- Large documents can render in a native `List`.
+A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the AST. Each paragraph, heading and table cell draws as one native text view: TextKit on iOS, `TextView` on Android.
 
-> Status: `0.1.x` targets NitroUI `0.2.1`, which is itself pre-1.0. Expect breaking changes on minor versions.
+- **CommonMark and GitHub Flavored Markdown**: tables, task lists, strikethrough, autolinks, alerts.
+- **Math**: inline and display formulas, typeset in the native text view. No extra package.
+- **Streaming** for LLM and chat output: a native session buffer, stable AST node reuse, and unfinished blocks held back.
+- **Extensions**, each behind an option: footnotes, highlight, insert, superscript, subscript, definition lists, emoji shortcodes, a safe HTML subset.
+- **Headless API**: the AST and plain text without the renderer.
+- **Themes, per-node styles and custom block renderers.**
+- **Large documents** render in a native `List`.
 
-## Compatibility
+> Status: `0.1.x` targets NitroUI `0.2.1`, which is pre-1.0. Expect breaking changes on minor versions.
 
-| Dependency | Version |
-| --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.1` |
-| `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
-| `react` | `19.3.0` |
-| Platforms | iOS, Android. Web is not supported. |
+## Contents
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Streaming](#streaming)
+- [Headless parsing](#headless-parsing)
+- [Parser options](#parser-options)
+- [Theming and styles](#theming-and-styles)
+- [Custom renderers](#custom-renderers)
+- [Links and images](#links-and-images)
+- [Large documents](#large-documents)
+- [Errors](#errors)
+- [Known gaps](#known-gaps)
+- [Documentation](#documentation)
+- [Migrating from react-native-nitro-markdown](#migrating-from-react-native-nitro-markdown)
+- [Development](#development)
 
 ## Install
 
@@ -25,7 +37,14 @@ Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps. 
 bun add nitro-markdown
 ```
 
-Then rebuild the native app (`nitro-ui ios`, `nitro-ui android`) so the native module links.
+Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
+
+| Requirement | Version |
+| --- | --- |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.1` |
+| `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
+| `react` | `19.3.0` |
+| Platforms | iOS and Android. Web is not supported. |
 
 ## Quick start
 
@@ -41,24 +60,45 @@ export function Article() {
 }
 ```
 
-`<Markdown>` sizes to its content. Put it in a `ScrollView` for long documents, or pass `virtualize` (see [Large documents](#large-documents)).
+`<Markdown>` has the height of its content. Put it in a NitroUI `ScrollView`, or pass `virtualize` for a long document (see [Large documents](#large-documents)).
 
-## Streaming (LLM and chat)
+The props you will use most:
+
+| Prop | Use |
+| --- | --- |
+| `children` | The Markdown string. |
+| `options` | [Parser options](#parser-options): `gfm`, `math`, `html`, `footnotes` and others. |
+| `theme`, `styles`, `stylingStrategy` | [Colors, spacing and per-node styles](#theming-and-styles). |
+| `renderers` | [Custom block renderers](#custom-renderers). |
+| `onLinkPress` | Handle a press on a link. Return `false` for a link that you handle. |
+| `onError` | Receives `(error, phase, pluginName?)`. The document shows `errorText`. |
+| `highlightCode` | `true` for the built-in code highlighter, or your own function. |
+| `virtualize` | Render the blocks in a native `List`. |
+
+All props are in the [API reference](docs/api.md#markdown).
+
+## Streaming
 
 ```tsx
 import { useEffect } from "react";
 import { MarkdownStream, useMarkdownSession } from "nitro-markdown";
 
-export function StreamingMessage({ subscribe }: { subscribe: (onToken: (token: string) => void) => () => void }) {
+type Props = { subscribe: (onToken: (token: string) => void) => () => void };
+
+export function StreamingMessage({ subscribe }: Props) {
   const session = useMarkdownSession();
   useEffect(() => subscribe((token) => session.getSession().append(token)), [session, subscribe]);
   return <MarkdownStream session={session} streaming updateStrategy="raf" />;
 }
 ```
 
-`MarkdownStream` batches native range updates. With `streaming`, it holds back a last block that has not finished arriving (a table row, an image line, an open `$$` block) and shows open inline syntax (`**bold`) the way the finished text will look. Failed updates call `onError(error, "parse")` and keep the last valid render. See [docs/streaming.md](docs/streaming.md).
+- `MarkdownStream` collects the updates of one frame and renders them together.
+- With `streaming`, a last block that has not finished arriving (a table row, an image line, an open `$$` block) is held back. Open inline syntax such as `**bold` shows as the finished text will.
+- Set `streaming` to `false` when the stream ends.
+- A failed update calls `onError(error, "parse")` and keeps the last valid render.
+- Session ranges are JavaScript UTF-16 units. An index inside a surrogate pair fails with `invalid_range`.
 
-Session ranges use JavaScript UTF-16 units. An index inside a surrogate pair is rejected with `invalid_range`.
+See the [streaming guide](docs/streaming.md).
 
 ## Headless parsing
 
@@ -70,17 +110,36 @@ const lean = parseMarkdownWithOptions("Inline $x^2$", { math: true, sourceOffset
 const text = extractPlainText("Hello **world**"); // "Hello world"
 ```
 
-The headless entry does not import the renderer. It still needs the native module. Parser functions throw `MarkdownError` on failure. See [docs/headless.md](docs/headless.md).
+The headless entry does not import the renderer. It still needs the native module, so it does not run on Node.js or on the web. Parser functions throw `MarkdownError`.
 
-## Source AST rendering
+To parse one time and render many times, give the AST to the component:
 
 ```tsx
-<Markdown sourceAst={ast}>{"# Cached AST"}</Markdown>
+<Markdown sourceAst={ast}>{"# Title"}</Markdown>
 ```
 
-When `sourceAst` is provided, `beforeParse` plugins are skipped because parsing already happened. `afterParse` plugins and `astTransform` still run. Pass `options={{ freezeAst: true }}` for a frozen tree.
+With `sourceAst`, `beforeParse` plugins do not run, because the parse is done. `afterParse` plugins and `astTransform` still run. `<Markdown>` also keeps its own parse cache by input and options; `parseCache={false}` turns it off.
 
-`<Markdown>` caches parse results by input and options. Pass `parseCache={false}` to parse on every render.
+See the [headless guide](docs/headless.md).
+
+## Parser options
+
+Pass these in `options`. All are `false` by default, except where the table shows a default.
+
+| Option | Effect |
+| --- | --- |
+| `gfm` | Tables, task lists, strikethrough and autolinks. |
+| `math` | `$…$` is inline math and `$$…$$` is display math. |
+| `latexDelimiters` | With `math`: also `\( … \)` and `\[ … \]`, as OpenAI models write math. |
+| `html` | A safe subset of HTML draws as the Markdown it stands for. Nothing in it runs. |
+| `footnotes` | `[^1]` references and `[^1]: note` definitions. |
+| `highlight`, `insert` | `==text==` and `++text++`. |
+| `superscript`, `subscript` | `^text^` and `~text~`. |
+| `sourceOffsets` | Default `true`. Each node has `beg` and `end` positions in the source. |
+| `maxInputLength` | Default and upper limit: 10,485,760 UTF-8 bytes. |
+| `freezeAst` | Freeze the nodes of the AST. |
+
+What each Markdown construct does, with the edge cases, is in [Markdown support](docs/markdown-support.md).
 
 ## Theming and styles
 
@@ -88,11 +147,11 @@ When `sourceAst` is provided, `beforeParse` plugins are skipped because parsing 
 import { Markdown, darkMarkdownTheme, type NodeStyleOverrides } from "nitro-markdown";
 
 const styles: NodeStyleOverrides = {
-  heading: { color: "#f472b6", fontWeight: 800, layout: { marginTop: 12 } },
+  heading: { color: "#a8aef0", fontWeight: 800, layout: { marginTop: 12 } },
   paragraph: { lineHeight: 26 },
-  link: { color: "#22d3ee", textDecorationLine: "none" },
-  code_inline: { color: "#facc15", backgroundColor: "#1e293b" },
-  code_block: { style: { cornerRadius: 0, background: "#020617" } },
+  link: { color: "#f4f5ff", textDecorationLine: "underline" },
+  code_inline: { color: "#151735", backgroundColor: "#a8aef0" },
+  code_block: { style: { cornerRadius: 0, background: "#0e1028" } },
 };
 
 <Markdown theme={darkMarkdownTheme} styles={styles} highlightCode>
@@ -100,10 +159,12 @@ const styles: NodeStyleOverrides = {
 </Markdown>;
 ```
 
-- `theme` sets colors, spacing, font sizes and radii. `mergeThemes` combines partial themes.
-- `styles` sets one node type. Text keys (`color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor`) style the text. `layout` (NitroUI Yoga layout) and `style` (background, border color, corner radius) go to the block's view.
-- `stylingStrategy="minimal"` removes spacing and colors.
-- `highlightCode` turns on the built-in highlighter, or takes your own `CodeHighlighter`.
+- `theme` sets colors, spacing, font sizes, font families and radii. You pass only the keys that you change.
+- `defaultMarkdownTheme` (light) and `darkMarkdownTheme` use one indigo palette. `minimalMarkdownTheme` has no spacing and no surfaces.
+- `styles` sets one node type. Text keys style the text. `layout` (NitroUI Yoga layout) and `style` (background, border color, corner radius) go to the view of the block.
+- `stylingStrategy="minimal"` starts from the minimal theme.
+
+See the [theming guide](docs/theming.md) for every token and the palette.
 
 ## Custom renderers
 
@@ -113,8 +174,8 @@ import { Markdown, type CustomRenderers } from "nitro-markdown";
 
 const renderers: CustomRenderers = {
   heading: ({ children, level }) => (
-    <View layout={{ marginVertical: 8, padding: 10 }} style={{ background: "#eef2ff", cornerRadius: 10 }}>
-      <Text color="#4338ca" fontSize={10}>{`H${level}`}</Text>
+    <View layout={{ marginVertical: 8, padding: 12 }} style={{ background: "#f1f2fd", cornerRadius: 12 }}>
+      <Text color="#5a5e96" fontSize={11}>{`H${level}`}</Text>
       {children}
     </View>
   ),
@@ -123,38 +184,21 @@ const renderers: CustomRenderers = {
 <Markdown renderers={renderers}>{content}</Markdown>;
 ```
 
-Custom renderers apply to block nodes: `heading`, `paragraph`, `blockquote`, `list`, `list_item`, `task_list_item`, `code_block`, `table`, `image`, `horizontal_rule`, `math_block`, `html_block`, `document`. Inline nodes inside a paragraph (`text`, `bold`, `italic`, `link`, `code_inline`, `math_inline`) draw as runs of one native text view, so their renderers are not called there. Style them with `styles` instead.
+A renderer receives `node`, `children`, `Renderer` and the fields of its node type (`level`, `href`, `url`, `alt`, `language`, `ordered`, `checked`). Return `undefined` to use the default renderer for that node.
 
-## Tables
+Custom renderers apply to block nodes: `document`, `heading`, `paragraph`, `blockquote`, `list`, `list_item`, `task_list_item`, `code_block`, `table`, `image`, `horizontal_rule`, `math_block`, `html_block`, `details`, `footnote_section` and `footnote_definition`.
 
-Each column starts at the width of its longest word and shares the spare width in proportion to its longest cell. When the columns do not fit, the table scrolls horizontally on iOS. On Android, NitroUI `ScrollView` cannot scroll sideways yet ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)), so the table fits its width and long words can break. `tableOptions.minColumnWidth` sets the narrowest column (default 60).
+Inline nodes inside a block of text (`text`, `bold`, `italic`, `link`, `code_inline`, `math_inline` and the others) draw as runs of one native text view. Their renderers are not called there. Style them with `styles`.
 
-A table can start on the line after a paragraph, with no blank line between them, as in GFM. `<br>` in a cell breaks the line. `\|` is a pipe, also inside inline code.
+## Links and images
 
-## Markdown support
+- The built-in link handler opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs, through `Linking` from `nitro-ui-core`.
+- `onLinkPress` receives the original href, which is not validated. Return `false` for a link that you handle. Return `true` or nothing, and the validated handler opens it.
+- Remote images load by default. For content that you do not trust, set `imageOptions={{ remoteImages: "deny" }}` or `imageOptions={{ allowedHosts: ["example.com"] }}`.
+- An image draws at its own size and shrinks to the width of its parent. It shows its alt text while it loads and when it fails.
+- Raw HTML becomes AST nodes only with `options.html`. It never runs.
 
-The parser reads CommonMark and GFM. These cases have tests in the conformance corpus (`src/__fixtures__/conformance-corpus.json`) and a page in the Edge tab of the example app.
-
-| Markdown | Behavior |
-| --- | --- |
-| `\( … \)` and `\[ … \]` | Math, with `options={{ math: true, latexDelimiters: true }}`. OpenAI models write math this way. Off by default: converted HTML often holds `\[` and `\]` as escaped brackets. Code keeps its backslashes, and delimiters that do not close stay text. |
-| `$5 and $10` | Text. A `$` opens math only after a space or punctuation, and closes it only before a space or punctuation. Write `\$` for a literal dollar next to math. |
-| `&amp;`, `&#169;`, `&#x1F600;` | Decoded in text, link URLs, titles and alt text. Not in code. An unknown name stays as written. |
-| `https://a.com/path.` | The link ends before the dot. `(…)` in a path stays in the link when the parentheses are balanced. |
-| `<br>`, `<br/>` | A line break, with or without `options.html`. `\<br>` and `<br>` in code stay text. |
-| Inline HTML: `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<code>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<ins>`, `<s>`, `<del>`, `<a href>`, `<img alt>` | With `options.html`, as in a browser: the text between a pair of tags gets the style or the link, an image shows its alt text, and a tag with no meaning here (`<span>`) shows its text. |
-| HTML blocks: `<h1>`–`<h6>`, `<p>`, `<div>`, `<ul>`, `<ol>`, `<table>`, `<blockquote>`, `<pre>`, `<hr>`, `<img>`, `<p align>` | With `options.html`, a block of HTML draws as the Markdown it stands for, through the same renderers and the same link and image rules. Scripts, styles and comments show nothing. Nothing in the HTML runs. |
-| `<details>` and `<summary>` | With `options.html`, a summary line that shows and hides its content on a tap. The content can be Markdown between the tags, as on GitHub. `<details open>` starts open. |
-| `[^1]` and `[^1]: note` | Footnotes, with `options.footnotes`. A reference is a raised number. A press calls `onLinkPress` with `#footnote-<label>` and opens the note under the text; return `false` to keep it closed. The notes that the text refers to also come at the end, numbered in order of first use. |
-| `==text==`, `++text++`, `^text^`, `~text~` | Highlight, insert, superscript and subscript, with `options.highlight`, `insert`, `superscript` and `subscript`. Raised and lowered text holds no space, so `2^10 and 3^4` stays text. |
-| `Term` then `: definition` | A definition list, with the `definitionLists` prop: a bold term and indented definitions. Off by default, because chat text can have a line that starts with `: `. |
-| `## Title {#id}` | The id does not show. |
-| `:rocket:` | An emoji, with `plugins={[emojiShortcodes()]}`. The plugin has about 80 common shortcodes; pass a map to add more. |
-| `<!-- comment -->` | Renders nothing, with `options.html`. |
-| `> [!NOTE]` | A GitHub alert: `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` get a title and an accent from `theme.colors.alerts`. The `alertTitles` prop sets the titles in another language. Other quotes are plain. |
-| `[![badge](img)](url)` | A tappable image. Images next to each other share a row that wraps. |
-| Right-to-left text | A block whose first letter is Hebrew or Arabic starts at the right edge, and a list item has its marker at the right. `textAlign` in `styles` overrides the alignment. |
-| Lists | A loose list has space between its paragraphs. The numbers of an ordered list end at one edge. Lists stop indenting after six levels, so deep text keeps its width. |
+See the [security policy](SECURITY.md).
 
 ## Large documents
 
@@ -164,29 +208,35 @@ The parser reads CommonMark and GFM. These cases have tests in the conformance c
 </View>
 ```
 
-`virtualize` renders top-level blocks in a native `List` that fills its parent and scrolls. Use it when the Markdown is the main scroll container. `virtualize="auto"` turns it on only above `virtualizationMinBlocks`.
-
-## Links and images
-
-- The built-in link handler opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs, through `Linking` from `nitro-ui-core`.
-- `onLinkPress` receives the original, unvalidated href. Return `false` for links you handle; return `true` or nothing to let the validated fallback open it.
-- Remote images load by default. For untrusted content, set `imageOptions={{ remoteImages: "deny" }}` or `imageOptions={{ allowedHosts: ["example.com"] }}`.
-- An image draws at its own size and shrinks to the width of its parent. It shows its alt text while it loads and when it fails. Inside a heading or a table cell an image is its alt text.
-- Raw HTML becomes AST nodes only with `options.html`. It is never executed.
-
-See [SECURITY.md](SECURITY.md).
+`virtualize` renders the top-level blocks in a native `List` that fills its parent and scrolls. Use it when the Markdown is the main scroll container. `virtualize="auto"` turns it on only for a document of `virtualizationMinBlocks` (default 40) or more top-level blocks.
 
 ## Errors
 
-Parser, extraction, session and render failures throw or report `MarkdownError` with stable `code` and `source` fields. `<Markdown>` calls `onError(error, phase, pluginName?)` and shows `errorText` instead of an empty document. Input above `options.maxInputLength` (default 10 MiB of UTF-8) fails with `input_too_large`.
+Parser, session and render failures throw or report a `MarkdownError` with stable `code` and `source` fields. `<Markdown>` calls `onError(error, phase, pluginName?)` and shows `errorText`, not an empty document. Input above `options.maxInputLength` fails with `input_too_large`. The codes are in the [API reference](docs/api.md#errors).
 
 ## Known gaps
 
-- Text follows the OS text size setting, but a change of the setting while the app runs applies only to text that is set after it. NitroUI text outside the Markdown does not follow the setting on iOS.
-- Custom renderers for inline nodes are not called inside paragraphs (see [Custom renderers](#custom-renderers)).
-- HTML is a subset: CSS (`style`, `class`), forms, `colspan` and `rowspan`, and embedded media (`<video>`, `<iframe>`, `<svg>`) are not drawn. Their text shows.
-- A press on a footnote reference opens the note under the text. It does not scroll to the list of notes at the end: NitroUI has no scroll command.
-- Markdown block rules come first, as in every CommonMark parser: inside `$$ … $$` that shares its lines with text, a line of TeX that starts with `+`, `-` or a number and a dot starts a list. Put display math on its own lines.
+- Text follows the OS text size setting. A change of the setting while the app runs applies only to text that is set after it.
+- Custom renderers for inline nodes are not called inside a block of text (see [Custom renderers](#custom-renderers)).
+- HTML is a subset. CSS (`style`, `class`), forms, `colspan`, `rowspan` and embedded media (`<video>`, `<iframe>`, `<svg>`) are not drawn. Their text shows.
+- A press on a footnote reference opens the note under the text. It does not scroll to the notes at the end, because NitroUI has no scroll command.
+- On Android a table does not scroll sideways, because NitroUI `ScrollView` is vertical there ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)). The table fits its width and long words can break.
+- Display math that shares its lines with text follows the Markdown block rules. Put `$$ … $$` on its own lines.
+
+## Documentation
+
+| Page | Contents |
+| --- | --- |
+| [API reference](docs/api.md) | Every component, hook, function, prop and type. |
+| [Markdown support](docs/markdown-support.md) | What each construct does, with options and edge cases. |
+| [Theming](docs/theming.md) | Theme tokens, the built-in themes, per-node styles. |
+| [Streaming](docs/streaming.md) | Sessions, `MarkdownStream`, unfinished blocks, incremental parsing. |
+| [Headless](docs/headless.md) | The parser and the AST without the renderer. |
+| [Security policy](SECURITY.md) | Supported versions, URL and HTML rules, how to report. |
+| [Changelog](CHANGELOG.md) | Changes per release. |
+| [llms.txt](llms.txt) | A short index of these pages for AI assistants. |
+
+The `docs` folder and `llms.txt` are also in the installed package, at `node_modules/nitro-markdown`.
 
 ## Migrating from react-native-nitro-markdown
 
@@ -198,7 +248,7 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 | React Native `style` props on `styles.*` | Text keys plus `layout` and `style` on `styles.*` (`MarkdownNodeStyle`) |
 | `style` as a React Native `ViewStyle` | `layout` (Yoga) and `style` (view styling) on `<Markdown>` |
 | `react-native-nitro-markdown/math` (`mathRenderers`) | Removed. Math is built in; set `options={{ math: true }}`. |
-| Exports `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock` | Removed. Use `NodeRenderer`, `TextBlockView`, `CodeBlock`, `ListItem` and the others listed in `src/index.ts`. |
+| Exports `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock` | Removed. Use `NodeRenderer`, `TextBlockView`, `CodeBlock`, `ListItem` and the others in the [API reference](docs/api.md#building-blocks-for-custom-renderers). |
 | Inline custom renderers inside paragraphs | Not called. Use `styles`. |
 
 ## Development
@@ -206,13 +256,13 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 ```bash
 bun install
 bun run check                 # lint, typecheck, unit, script and C++ tests
-bun run check:ci              # check + generated-code check + package audit
+bun run check:ci              # generated-code check, check, package audit
 bun run example:ios           # run the example app
-bun run example:test:ios      # on-device harness tests
+bun run example:test:ios      # on-device tests
 bun run example:test:android
 ```
 
-After a `*.nitro.ts` change, run `bun run codegen` and commit `packages/nitro-markdown/nitrogen/generated`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout and the release gate. That file is in the repository only.
 
 ## License
 

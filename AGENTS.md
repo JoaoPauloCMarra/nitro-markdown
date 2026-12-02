@@ -91,4 +91,10 @@
 
 - Update `CHANGELOG.md` for consumer-visible changes. PR and release descriptions follow the workspace `AGENTS.md` section "PR And Release Descriptions".
 - Keep `README.md` and `apps/example` in sync with API changes. Keep paths repo-relative.
+- `docs/README.md` is the index of the guides. `docs/api.md` follows the exported types: update it with every change to a prop, an option, a node type or an export. `docs/markdown-support.md` lists what each construct does; `docs/theming.md` lists the theme tokens and the palette.
+- `llms.txt` is the index for AI assistants. Add a new page to it, to `docs/README.md` and to the README table.
+- `scripts/audit-doc-contracts.test.ts` checks every relative link and heading anchor of the pages in its `DOC_PAGES` list. Add a new page to that list.
+- The package ships `llms.txt` and `docs/`. A new page needs an entry in `packages/nitro-markdown/scripts/sync-package-docs.cjs` and in `expectedFiles` of `scripts/publish.js`.
+- Built-in themes use the indigo ramp at the top of `src/theme.ts`. `theme.test.ts` holds text, links and code at a contrast of 4.5:1 or more; do not lower it.
+- The example app has one dark indigo theme (`apps/example/src/ui.tsx`): pass `darkMarkdownTheme` to every `Markdown` there. `Type` and `Label` draw with `MarkdownTextView`, because NitroUI `Text` has no font family and no weight above bold.
 - Web is not supported. Do not add a web entry without a real implementation.

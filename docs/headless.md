@@ -103,8 +103,9 @@ exposed. The parser validates the tree and rejects cycles in either mode.
 - **Validation** — assert document structure in tests without a renderer.
 - **Shared application logic** — the same AST shape can drive native and custom UIs.
 - **Pre-parsing** — parse once, then pass the result to `<Markdown sourceAst>`
-  (see the [README](../README.md#source-ast-rendering)) to skip parsing on render.
+  (see the [README](../README.md#headless-parsing)) to skip parsing on render.
 
 ## See also
 
-- [README](../README.md) — render an AST with `<Markdown sourceAst>`.
+- [API reference](api.md#parser-functions): the parser functions, `ParserOptions`, the node types and the error codes.
+- [README](../README.md#headless-parsing): render an AST with `<Markdown sourceAst>`.

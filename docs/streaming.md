@@ -253,4 +253,6 @@ default `<MarkdownStream>` renderer renders nothing until a later update parses.
 
 ## See also
 
-- [README](../README.md) — the static `<Markdown>` component.
+- [API reference](api.md#markdownstream): every `MarkdownStream` prop and session method.
+- [Markdown support](markdown-support.md): what each construct does when it is complete.
+- [README](../README.md): the static `<Markdown>` component.
