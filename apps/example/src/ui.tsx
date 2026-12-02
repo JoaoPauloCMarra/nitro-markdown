@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
   AnimationCurve,
   ScrollView,
@@ -36,11 +36,13 @@ type TypeProps = {
   color?: PaletteColor
   mono?: boolean
   align?: 'left' | 'right'
+  /** Line height in points, for a title of two lines. */
+  lineHeight?: number
   layout?: ViewProps['layout']
 }
 
 /** Display and monospaced text, drawn by the text view of the package. */
-export function Type({ children, size, weight = 400, color = palette.text, mono = false, align = 'left', layout }: TypeProps) {
+export function Type({ children, size, weight = 400, color = palette.text, mono = false, align = 'left', lineHeight, layout }: TypeProps) {
   const runs = useMemo(
     () =>
       plainTextBlock(children, {
@@ -52,12 +54,12 @@ export function Type({ children, size, weight = 400, color = palette.text, mono 
       }).runs,
     [children, size, weight, color, mono],
   )
-  return <MarkdownTextView runs={runs} textAlign={align} accessibilityText={children} layout={layout} />
+  return <MarkdownTextView runs={runs} textAlign={align} {...(lineHeight === undefined ? {} : { lineHeight })} accessibilityText={children} layout={layout} />
 }
 
 export function Label({ children, layout }: { children: string; layout?: ViewProps['layout'] }) {
   return (
-    <Type size={11} weight={500} color={palette.periwinkle} mono layout={layout}>
+    <Type size={12} weight={500} color={palette.periwinkle} mono layout={layout}>
       {children.toUpperCase()}
     </Type>
   )
@@ -74,11 +76,77 @@ export function useTap(onTap: () => void): TapGestureRecognizer {
 
 const PILL_LAYOUT = { paddingVertical: 9, paddingHorizontal: 14, borderWidth: 1 } as const
 
+/**
+ * A tap that answers the finger: the view dips and springs back, then the
+ * action runs. The spring is native, so it does not wait for the render that
+ * the action starts.
+ */
+export function usePress(onPress: () => void) {
+  const ref = useRef<ViewRef>(null)
+  const tap = useTap(
+    useCallback(() => {
+      const view = ref.current
+      if (view) {
+        view.setScale(0.94, 0.94, 1)
+        view.animateSpring(0.4, 0.55, () => view.setScale(1, 1, 1)).startAnimation()
+      }
+      onPress()
+    }, [onPress]),
+  )
+  return { ref, tap }
+}
+
+/** Fades and lifts its content into place when it mounts, after `delaySeconds`. */
+export function Enter({
+  children,
+  delaySeconds = 0,
+  layout,
+}: {
+  children: ReactNode
+  delaySeconds?: number
+  layout?: ViewProps['layout']
+}) {
+  const ref = useRef<ViewRef>(null)
+  // The start pose is set here and not in `style`: a later render would apply
+  // a `style` again and hide the content.
+  useLayoutEffect(() => {
+    const view = ref.current
+    if (!view) return
+    view.opacity = 0
+    view.setTranslation(0, 16, 0)
+    const animator = view.animate(0.45, AnimationCurve.EaseOut, () => {
+      view.opacity = 1
+      view.setTranslation(0, 0, 0)
+    })
+    animator.startAnimation(delaySeconds)
+    return () => animator.stopAnimation(true)
+  }, [delaySeconds])
+  return (
+    <View ref={ref} layout={layout}>
+      {children}
+    </View>
+  )
+}
+
+/** What to do on a screen that shows nothing yet. */
+export function Hint({ children }: { children: string }) {
+  return (
+    <Text color={palette.muted} fontSize={15} lineHeight={22} layout={{ marginTop: 16 }}>
+      {children}
+    </Text>
+  )
+}
+
+export function Hairline() {
+  return <View layout={{ height: 1 }} style={{ background: 'rgba(59, 63, 140, 0.7)' }} />
+}
+
 /** An outlined pill. The active pill of a group is filled. */
 export function Button({ title, onPress, active = false }: { title: string; onPress: () => void; active?: boolean }) {
-  const tap = useTap(onPress)
+  const { ref, tap } = usePress(onPress)
   return (
     <View
+      ref={ref}
       gestureRecognizers={[tap]}
       layout={PILL_LAYOUT}
       style={{
@@ -113,7 +181,7 @@ export function Status({ children }: { children: string }) {
   return (
     <View layout={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
       <Label layout={{ width: 96 }}>{label}</Label>
-      <Text color={palette.text} fontSize={13} fontWeight="semibold" textAlign="end" layout={{ flex: 1 }}>
+      <Text color={palette.text} fontSize={15} fontWeight="semibold" textAlign="end" layout={{ flex: 1 }}>
         {value}
       </Text>
     </View>
@@ -130,6 +198,8 @@ type BlobProps = {
   /** The pose that the blob drifts to and back from. It starts with no offset. */
   to: BlobPose
   seconds: number
+  /** The blur and the spread of the shadow, in points: how far the light reaches. */
+  glow: number
 }
 
 const BLOB_CORE = 24
@@ -144,7 +214,7 @@ const BLOB_REST: BlobPose = { x: 0, y: 0, opacity: 0.9 }
  * JS wakes once per leg to start the way back. It is memoized: a render of the
  * header would set the resting opacity again in the middle of a leg.
  */
-const Blob = memo(function Blob({ color, left, top, to, seconds }: BlobProps) {
+const Blob = memo(function Blob({ color, left, top, to, seconds, glow }: BlobProps) {
   const ref = useRef<ViewRef>(null)
   useEffect(() => {
     const view = ref.current
@@ -174,28 +244,44 @@ const Blob = memo(function Blob({ color, left, top, to, seconds }: BlobProps) {
         background: color,
         cornerRadius: BLOB_CORE / 2,
         opacity: BLOB_REST.opacity,
-        boxShadow: [{ offsetX: 0, offsetY: BLOB_LIFT, blurRadius: 90, spreadDistance: 90, color }],
+        boxShadow: [{ offsetX: 0, offsetY: BLOB_LIFT, blurRadius: glow, spreadDistance: glow, color }],
       }}
     />
   )
 })
 
-const BLOBS: readonly BlobProps[] = [
-  { color: palette.royal, left: '10%', top: 130, to: { x: 110, y: -70, opacity: 0.65 }, seconds: 11 },
-  { color: palette.iris, left: '50%', top: 10, to: { x: -90, y: 70, opacity: 1 }, seconds: 13 },
-  { color: palette.periwinkle, left: '86%', top: 24, to: { x: -90, y: 44, opacity: 0.55 }, seconds: 9 },
+/** The lights behind the title bar of a demo. */
+export const BAR_LIGHTS: readonly BlobProps[] = [
+  { color: palette.royal, left: '10%', top: 130, glow: 90, to: { x: 110, y: -70, opacity: 0.65 }, seconds: 11 },
+  { color: palette.iris, left: '50%', top: 10, glow: 90, to: { x: -90, y: 70, opacity: 1 }, seconds: 13 },
+  { color: palette.periwinkle, left: '86%', top: 24, glow: 90, to: { x: -90, y: 44, opacity: 0.55 }, seconds: 9 },
+]
+
+/** The lights of the index: the same three, larger, over a field about 400 points tall. */
+export const HERO_LIGHTS: readonly BlobProps[] = [
+  { color: palette.royal, left: '40%', top: 340, glow: 150, to: { x: -110, y: -70, opacity: 0.7 }, seconds: 13 },
+  { color: palette.iris, left: '20%', top: 30, glow: 120, to: { x: 100, y: 130, opacity: 1 }, seconds: 16 },
+  { color: palette.periwinkle, left: '96%', top: 220, glow: 110, to: { x: -120, y: -120, opacity: 0.7 }, seconds: 11 },
 ]
 
 /**
- * The field behind the header, from edge to edge and under the status bar:
- * three lights in shades of the palette that drift, and a gradient that fades
- * the lower edge into the ground.
+ * A field from edge to edge and under the status bar: three lights in shades
+ * of the palette that drift, and a gradient that fades the lower edge into the
+ * ground.
  */
-export function MeshField({ children, layout }: { children: ReactNode; layout?: ViewProps['layout'] }) {
+export function MeshField({
+  children,
+  lights,
+  layout,
+}: {
+  children: ReactNode
+  lights: readonly BlobProps[]
+  layout?: ViewProps['layout']
+}) {
   return (
     <View layout={{ overflow: 'hidden' }} style={{ background: palette.ink }}>
-      {BLOBS.map((blob) => (
-        <Blob key={blob.color} {...blob} />
+      {lights.map((light) => (
+        <Blob key={light.color} {...light} />
       ))}
       <View
         isUserInteractionEnabled={false}
@@ -225,7 +311,12 @@ export function Screen({ children, header }: { children: ReactNode; header?: Rea
 }
 
 export function Controls({ children }: { children: ReactNode }) {
-  return <View layout={{ gap: 10, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</View>
+  return (
+    <View layout={{ gap: 12, paddingHorizontal: 16 }}>
+      {children}
+      <Hairline />
+    </View>
+  )
 }
 
 export function PillRow({ children }: { children: ReactNode }) {

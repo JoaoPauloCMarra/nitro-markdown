@@ -52,7 +52,7 @@ CI runs `check:ci` on Linux. It does not build the example app; build and test o
 1. Create a branch.
 2. Write a test that fails, then the change that makes it pass.
    - Parser behavior: add a case to `packages/nitro-markdown/src/__fixtures__/conformance-corpus.json`. `bun test` uses a mock parser, so only `bun run test:cpp` and the on-device tests prove parser behavior.
-   - Rendering: add a unit test in `packages/nitro-markdown/src/__tests__`, and a case to a page of the Edge tab (`apps/example/src/edge-cases.ts`).
+   - Rendering: add a unit test in `packages/nitro-markdown/src/__tests__`, and a case to a page of the Edge demo (`apps/example/src/edge-cases.ts`).
 3. After a `*.nitro.ts` change, run `bun run codegen` and commit `nitrogen/generated`.
 4. Run `bun run check:ci` and the on-device tests on both platforms.
 5. Update `CHANGELOG.md` for a change that users can see, and the page in `docs` that describes it.
