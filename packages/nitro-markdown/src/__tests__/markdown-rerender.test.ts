@@ -108,6 +108,28 @@ describe("Markdown re-render stability", () => {
     ]);
   });
 
+  it("does not replace List data when a re-render keeps the same non-document root", () => {
+    const sourceAst: MarkdownNode = {
+      type: "paragraph",
+      children: [{ type: "text", content: "a" }],
+    };
+    const render = (onLinkPress: () => void) =>
+      createElement(Markdown, { virtualize: true, sourceAst, onLinkPress, children: "a" });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render(() => {}));
+    });
+    act(() => {
+      renderer!.update(render(() => {}));
+    });
+
+    const source = renderer!.root.findByType("List" as never).props.dataSource as {
+      replaceData: jest.Mock;
+    };
+    expect(source.replaceData).toHaveBeenCalledTimes(1);
+  });
+
   it("never feeds a released List data source after a StrictMode remount", () => {
     const sources: { released: boolean; replaceData: jest.Mock }[] = [];
     (createListDataSource as unknown as jest.Mock).mockImplementation(() => {

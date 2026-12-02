@@ -114,9 +114,10 @@ export const estimateWordWidths = (
   columnCount: number,
   charWidth: number,
   padding: number,
+  headerCharWidth = charWidth,
 ): number[] =>
   Array.from({ length: columnCount }, (_, col) => {
-    let chars = longestWordChars(headers[col]);
+    let chars = 0;
     for (const row of rows) chars = Math.max(chars, longestWordChars(row[col]));
-    return chars * charWidth + padding;
+    return Math.max(longestWordChars(headers[col]) * headerCharWidth, chars * charWidth) + padding;
   });

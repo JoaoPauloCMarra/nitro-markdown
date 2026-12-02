@@ -67,6 +67,20 @@ describe('MarkdownTextView', () => {
     expect(ref.current?.runs[3]?.link).toBe(0)
     expect(ref.current?.runs[1]?.fontWeight).toBe(700)
   })
+
+  it('throws a JS error for an invalid run instead of crashing', async () => {
+    const ref = createRef<{ runs: MarkdownTextRun[]; afterUpdate(): void }>()
+    const runs = runsFor('valid')
+    await render(<MarkdownTextView ref={ref as never} runs={runs} />)
+    const view = ref.current
+    if (view == null) throw new Error('MarkdownTextView did not mount')
+    view.runs = runs.map((run) => ({ ...run, fontWeight: Number.NaN }))
+    expect(() => view.afterUpdate()).toThrow('fontWeight')
+    view.runs = runs.map((run) => ({ ...run, color: -1 }))
+    expect(() => view.afterUpdate()).toThrow('color')
+    view.runs = runs
+    view.afterUpdate()
+  })
 })
 
 describe('Markdown', () => {
@@ -77,12 +91,9 @@ describe('Markdown', () => {
       // Scroll content is not limited to the window height.
       <ScrollView>
         <ScrollViewContent ref={ref as never} layout={{ width: 360 }}>
-          {/* No remote images: a fetch still pending when the harness reloads the
-              bundle aborts the NitroUI runtime on Android. */}
           <Markdown
             options={{ gfm: true, math: true }}
             highlightCode
-            imageOptions={{ allowedHosts: [] }}
             onParseComplete={onParseComplete}
           >
             {COMPLEX_MARKDOWN}

@@ -1,16 +1,25 @@
 import { useMemo, type FC } from "react";
+import { Platform } from "nitro-ui-core";
 import { ScrollView, ScrollViewContent, View } from "nitro-ui-renderer";
 import type { MarkdownNode } from "../../headless";
 import { useMarkdownContext } from "../../MarkdownContext";
 import { applyTextStyle, flattenInline, toColor, type TextAttributes } from "../../render/text-runs";
+import type { MarkdownLayoutStyle } from "../../theme";
 import { TextBlockView, blockLayout, blockStyle, lineHeightFor } from "../blocks";
 import { estimateColumnWidths, estimateWordWidths, extractTableData } from "./table-utils";
 
 export const DEFAULT_MIN_COLUMN_WIDTH = 60;
-const CELL_PADDING_VERTICAL = 10;
-const CELL_PADDING_HORIZONTAL = 10;
+const CELL_PADDING: MarkdownLayoutStyle = { paddingVertical: 10, paddingHorizontal: 10 };
 // Average glyph width of the system font, as a fraction of its size.
 const CHAR_WIDTH_RATIO = 0.6;
+// Header cells use weight 600, whose glyphs are about 5% wider.
+const HEADER_CHAR_WIDTH_RATIO = 0.63;
+
+// Resolves one edge like Yoga: the edge, then the axis, then `padding`. Percentages count as 0.
+const paddingOf = (layout: MarkdownLayoutStyle, edge: "paddingLeft" | "paddingRight"): number => {
+  const value = layout[edge] ?? layout.paddingHorizontal ?? layout.padding;
+  return typeof value === "number" ? value : 0;
+};
 
 const alignOf = (align: string | undefined): "left" | "center" | "right" =>
   align === "center" || align === "right" ? align : "left";
@@ -39,8 +48,7 @@ const TableCell: FC<TableCellProps> = ({ cell, weight, basis, minWidth, align, a
           flexGrow: weight,
           flexShrink: 1,
           minWidth,
-          paddingVertical: CELL_PADDING_VERTICAL,
-          paddingHorizontal: CELL_PADDING_HORIZONTAL,
+          ...CELL_PADDING,
         },
         styles?.table_cell,
       )}
@@ -57,7 +65,8 @@ type TableRendererProps = { node: MarkdownNode; attributes: TextAttributes };
  * A table that fills the available width. Each column starts at the width of
  * its longest word and shares spare width in proportion to its longest cell.
  * Columns never go below their longest word or `tableOptions.minColumnWidth`;
- * when they do not fit, the table scrolls horizontally. Cells wrap.
+ * when they do not fit, the table scrolls horizontally. Cells wrap. On Android
+ * the table fits its parent instead, and columns only keep the minimum width.
  */
 export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
   const { theme, styles, tableOptions } = useMarkdownContext();
@@ -72,19 +81,26 @@ export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
     () => applyTextStyle({ ...attributes, fontSize: theme.fontSizes.s }, styles?.table_cell),
     [attributes, theme, styles],
   );
-  const bases = useMemo(
-    () =>
-      estimateWordWidths(
-        headers,
-        rows,
-        columnCount,
-        cellAttributes.fontSize * CHAR_WIDTH_RATIO,
-        CELL_PADDING_HORIZONTAL * 2,
-      ),
-    [headers, rows, columnCount, cellAttributes.fontSize],
+  const cellLayout = styles?.table_cell?.layout;
+  const bases = useMemo(() => {
+    const layout = cellLayout ? { ...CELL_PADDING, ...cellLayout } : CELL_PADDING;
+    return estimateWordWidths(
+      headers,
+      rows,
+      columnCount,
+      cellAttributes.fontSize * CHAR_WIDTH_RATIO,
+      paddingOf(layout, "paddingLeft") + paddingOf(layout, "paddingRight"),
+      cellAttributes.fontSize * HEADER_CHAR_WIDTH_RATIO,
+    );
+  }, [headers, rows, columnCount, cellAttributes.fontSize, cellLayout]);
+  // TODO: Android ScrollView cannot scroll sideways (https://github.com/margelo/nitro-ui/issues/904).
+  // Until a NitroUI release fixes it, Android tables fit their parent and long words may break.
+  const scrollsHorizontally = Platform.OS !== "android";
+  // A column never shrinks below the configured minimum, nor below its longest word where the table scrolls.
+  const columnMinWidths = useMemo(
+    () => bases.map((basis) => (scrollsHorizontally ? Math.max(minWidth, basis) : minWidth)),
+    [bases, minWidth, scrollsHorizontally],
   );
-  // A column never shrinks below its longest word or the configured minimum.
-  const columnMinWidths = useMemo(() => bases.map((basis) => Math.max(minWidth, basis)), [bases, minWidth]);
   const tableMinWidth = columnMinWidths.reduce((sum, width) => sum + width, 0);
   const headerAttributes = useMemo(
     () => ({
@@ -140,11 +156,15 @@ export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
     >
       {/* Yoga fits row-direction scroll content to the parent, so the content
           needs an explicit minimum width to scroll horizontally. */}
-      <ScrollView layout={{ flex: 0, flexDirection: "row" }}>
-        <ScrollViewContent layout={{ flexGrow: 1, flexShrink: 0, minWidth: tableMinWidth }}>
-          {children}
-        </ScrollViewContent>
-      </ScrollView>
+      {scrollsHorizontally ? (
+        <ScrollView layout={{ flex: 0, flexDirection: "row" }}>
+          <ScrollViewContent layout={{ flexGrow: 1, flexShrink: 0, minWidth: tableMinWidth }}>
+            {children}
+          </ScrollViewContent>
+        </ScrollView>
+      ) : (
+        children
+      )}
     </View>
   );
 };

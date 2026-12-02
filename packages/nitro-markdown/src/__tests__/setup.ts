@@ -454,9 +454,13 @@ void mock.module("nitro-ui-renderer/hybrids", () => ({
   ImageLoader: jest.fn(() => ({ loadImage: jest.fn(async () => ({ width: 1, height: 1 })) })),
 }));
 
+// Tests may set `OS` to render the Android paths.
+const mockPlatform: { OS: "ios" | "android" } = { OS: "ios" };
+
 void mock.module("nitro-ui-core", () => ({
   Linking: { openURL: jest.fn(async () => undefined), canOpenURL: jest.fn(async () => true) },
+  Platform: mockPlatform,
 }));
 
-export { createHybridObject, createMockSession, mockParser };
+export { createHybridObject, createMockSession, mockParser, mockPlatform };
 

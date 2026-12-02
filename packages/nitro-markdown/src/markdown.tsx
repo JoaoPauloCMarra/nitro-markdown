@@ -515,12 +515,12 @@ export const Markdown: FC<MarkdownProps> = ({
     ],
   );
 
-  const topLevelBlocks =
-    parseResult.ast?.type === "document"
-      ? (parseResult.ast.children ?? [])
-      : parseResult.ast
-        ? [parseResult.ast]
-        : [];
+  // Memoized so the virtualized List replaces its data only when the parse changes.
+  const topLevelBlocks = useMemo<readonly MarkdownNode[]>(() => {
+    const ast = parseResult.ast;
+    if (!ast) return [];
+    return ast.type === "document" ? (ast.children ?? []) : [ast];
+  }, [parseResult.ast]);
   const shouldVirtualizeBySetting =
     virtualize === true ||
     (virtualize === "auto" && topLevelBlocks.length >= virtualizationMinBlocks);

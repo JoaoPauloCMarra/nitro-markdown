@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { MarkdownNode } from "../headless";
-import { Markdown } from "../markdown";
+import { Markdown, type MarkdownProps } from "../markdown";
+import { DEFAULT_MIN_COLUMN_WIDTH } from "../renderers/table";
 import { estimateWordWidths } from "../renderers/table/table-utils";
+import { mockPlatform } from "./setup";
 
 const cell = (content: string): MarkdownNode => ({
   type: "table_cell",
@@ -23,6 +25,11 @@ describe("estimateWordWidths", () => {
   it("adds padding and caps very long words", () => {
     const widths = estimateWordWidths([cell("x".repeat(500))], [], 1, 10, 24);
     expect(widths[0]).toBe(200 + 24);
+  });
+
+  it("measures header words with the wider header glyphs", () => {
+    const [width] = estimateWordWidths([cell("Status")], [[cell("abcdef")]], 1, 10, 0, 12);
+    expect(width).toBe(72);
   });
 
   it("returns the padding for empty and missing cells", () => {
@@ -45,13 +52,29 @@ describe("TableRenderer layout", () => {
     ],
   });
 
-  const renderTable = (rows: string[][]) => {
+  const renderTable = (rows: string[][], styles?: MarkdownProps["styles"]) => {
     let renderer: ReactTestRenderer | undefined;
     act(() => {
-      renderer = create(createElement(Markdown, { children: "", sourceAst: table(rows) }));
+      renderer = create(
+        createElement(Markdown, { children: "", sourceAst: table(rows), ...(styles ? { styles } : {}) }),
+      );
     });
     return renderer!;
   };
+  const cellWidths = (renderer: ReactTestRenderer): number[] =>
+    renderer.root
+      .findAll((node) => node.type === ("View" as never) && typeof node.props.layout?.flexGrow === "number")
+      .map((view) => view.props.layout.width);
+
+  it("counts custom table_cell padding in the column width", () => {
+    const rows = [["Feature"], ["JSI"]];
+    const [base] = cellWidths(renderTable(rows));
+    const [padded] = cellWidths(
+      renderTable(rows, { table_cell: { layout: { paddingLeft: 30, paddingHorizontal: 20 } } }),
+    );
+    // Left 30 (the edge wins) and right 20 replace the default 10 on each side.
+    expect(padded).toBeCloseTo((base ?? 0) + 30);
+  });
 
   it("never shrinks a column below its longest word", () => {
     const renderer = renderTable([["Feature", "Performance"], ["JSI", "Microseconds"]]);
@@ -61,6 +84,21 @@ describe("TableRenderer layout", () => {
     expect(cells.length).toBe(4);
     for (const view of cells) {
       expect(view.props.layout.minWidth).toBeGreaterThanOrEqual(view.props.layout.width);
+    }
+  });
+
+  it("fits the table to its parent on Android, where ScrollView cannot scroll sideways", () => {
+    mockPlatform.OS = "android";
+    try {
+      const renderer = renderTable([["Feature", "Performance"], ["JSI", "Microseconds"]]);
+      expect(renderer.root.findAllByType("ScrollView" as never)).toHaveLength(0);
+      const cells = renderer.root.findAll(
+        (node) => node.type === ("View" as never) && typeof node.props.layout?.flexGrow === "number",
+      );
+      expect(cells.length).toBe(4);
+      for (const view of cells) expect(view.props.layout.minWidth).toBe(DEFAULT_MIN_COLUMN_WIDTH);
+    } finally {
+      mockPlatform.OS = "ios";
     }
   });
 

@@ -12,7 +12,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 
 ### Breaking changes (from react-native-nitro-markdown 0.18.0)
 
-- The package is now `nitro-markdown`. It needs `nitro-ui-renderer` `0.2.0`, `nitro-ui-core` `0.2.0`, `nitro-core` `1.0.0-alpha.nightly.137.gd4793c40b8b8` and React `19.3.0`. React Native, Expo and `react-native-nitro-modules` are no longer used. Replace the imports `react-native-nitro-markdown` and `react-native-nitro-markdown/headless` with `nitro-markdown` and `nitro-markdown/headless`.
+- The package is now `nitro-markdown`. It needs `nitro-ui-renderer` `0.2.1`, `nitro-ui-core` `0.2.1`, `nitro-core` `1.0.0-alpha.nightly.137.gd4793c40b8b8` and React `19.3.0`. React Native, Expo and `react-native-nitro-modules` are no longer used. Replace the imports `react-native-nitro-markdown` and `react-native-nitro-markdown/headless` with `nitro-markdown` and `nitro-markdown/headless`.
 - `styles.*` entries are `MarkdownNodeStyle` objects, not React Native styles. Text keys (`color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor`) style the text. `layout` takes NitroUI Yoga layout, and `style` takes view styling (`background`, `borderColor`, `cornerRadius`). Move margins, padding and sizes into `layout`, and backgrounds and borders into `style`.
 - `<Markdown style>` is now NitroUI view styling, and the new `layout` prop takes the container layout. Move React Native `ViewStyle` values into these two props.
 - The `react-native-nitro-markdown/math` subpath and `mathRenderers` are removed. Inline and display math render as monospace TeX source. A custom `math_block` renderer can still draw display formulas.
@@ -29,6 +29,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 ### Changed
 
 - `virtualize` renders top-level blocks in a native NitroUI `List` that fills its parent and scrolls.
-- Tables fill the available width. Each column starts at the width of its longest word and never shrinks below it, so words do not break inside cells. When the columns do not fit, the table scrolls horizontally.
+- Tables fill the available width. Each column starts at the width of its longest word and on iOS never shrinks below it, so words do not break inside cells. The estimate counts the bold header text and custom `styles.table_cell.layout` padding. When the columns do not fit, the table scrolls horizontally on iOS. On Android the table fits its width and long words can break, because NitroUI `ScrollView` cannot scroll sideways yet.
+- `MarkdownTextView` throws a JS error for a run with a non-finite `fontSize` or `fontWeight`, or a `color` that is not `0xRRGGBBAA`, on iOS and Android.
 - Code blocks wrap long lines.
 - Links open through `Linking` from `nitro-ui-core`, with the same URL allowlist (`http:`, `https:`, `mailto:`, `tel:`, `sms:`).

@@ -42,7 +42,7 @@
 
 - Each run of inline nodes in a block becomes one `MarkdownTextView` (`render/text-runs.ts` flattens the nodes into runs). Custom renderers for inline nodes are not called inside a text block.
 - Block views use NitroUI `layout` (Yoga) and `style` props. `styles.*` entries are `MarkdownNodeStyle`: text keys plus `layout` and `style`.
-- Tables: columns start at their longest word and never shrink below it (`estimateWordWidths`). The rows sit in a row-direction `ScrollView` whose `ScrollViewContent` has `minWidth` set to the sum of the column minimums; without it Yoga fits the content to the parent and nothing scrolls.
+- Tables: columns start at their longest word and never shrink below it (`estimateWordWidths`). The rows sit in a row-direction `ScrollView` whose `ScrollViewContent` has `minWidth` set to the sum of the column minimums; without it Yoga fits the content to the parent and nothing scrolls. Android `ScrollView` is vertical-only (margelo/nitro-ui#904), so on Android the rows sit in a plain view and columns keep only `minColumnWidth`.
 - `virtualize` renders top-level blocks in a NitroUI `List` that fills its parent.
 - The default `document` renderer groups top-level blocks in wrapper views of 32 (`BLOCK_GROUP_SIZE` in `src/node-renderer.tsx`). Group from the first block; never switch a growing document between the flat and the grouped tree.
 - Math renders as monospace TeX text. Text does not follow the OS text size yet.

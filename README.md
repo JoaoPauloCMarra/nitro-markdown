@@ -8,13 +8,13 @@ Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps. 
 - Themes, per-node styles and custom block renderers.
 - Large documents can render in a native `List`.
 
-> Status: `0.1.x` targets NitroUI `0.2.0`, which is itself pre-1.0. Expect breaking changes on minor versions.
+> Status: `0.1.x` targets NitroUI `0.2.1`, which is itself pre-1.0. Expect breaking changes on minor versions.
 
 ## Compatibility
 
 | Dependency | Version |
 | --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.0` |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.1` |
 | `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
 | `react` | `19.3.0` |
 | Platforms | iOS, Android. Web is not supported. |
@@ -127,7 +127,7 @@ Custom renderers apply to block nodes: `heading`, `paragraph`, `blockquote`, `li
 
 ## Tables
 
-Each column starts at the width of its longest word and shares the spare width in proportion to its longest cell. Words never break inside a cell. When the columns do not fit, the table scrolls horizontally. `tableOptions.minColumnWidth` sets the narrowest column (default 60).
+Each column starts at the width of its longest word and shares the spare width in proportion to its longest cell. When the columns do not fit, the table scrolls horizontally on iOS. On Android, NitroUI `ScrollView` cannot scroll sideways yet ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)), so the table fits its width and long words can break. `tableOptions.minColumnWidth` sets the narrowest column (default 60).
 
 ## Large documents
 
