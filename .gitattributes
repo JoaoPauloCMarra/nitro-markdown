@@ -1,1 +1,8 @@
-packages/react-native-nitro-markdown/nitrogen/generated/** whitespace=-blank-at-eol
+# Generated Nitro bindings: committed, never edited by hand.
+packages/nitro-markdown/nitrogen/generated/** whitespace=-blank-at-eol linguist-generated=true
+
+# Vendored code. See THIRD_PARTY_NOTICES.md.
+packages/nitro-markdown/cpp/nitromd/** linguist-vendored=true
+packages/nitro-markdown/cpp/repair/** linguist-vendored=true
+
+bun.lock linguist-generated=true
