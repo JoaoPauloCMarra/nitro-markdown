@@ -1,0 +1,37 @@
+# nitro-markdown
+
+> Native Markdown parser and renderer for NitroUI apps on iOS and Android. A C++ md4c parser builds the AST; each block of text draws as one native text view. It supports CommonMark, GFM, math, streaming for LLM output, and a headless AST API.
+
+Facts to know before you write code with this package:
+
+- It is for NitroUI (`nitro-ui-renderer` 0.2.1), not React Native. Views take `layout` (Yoga) and `style` props, not a React Native `style` object.
+- Entry points: `nitro-markdown` (components, hooks, themes, parser) and `nitro-markdown/headless` (parser and AST types only). Both need the native module. Neither runs on Node.js or on the web.
+- `<Markdown>` takes the Markdown string as `children`. Features are off until an option turns them on: `options={{ gfm: true, math: true, html: true, footnotes: true }}`.
+- For streamed text use `useMarkdownSession()` and `<MarkdownStream session={session} streaming />`. Append with `session.getSession().append(token)`. Do not set a growing string as `children` of `<Markdown>` on every token.
+- Custom renderers (`renderers` prop) are called for block nodes only. Inline nodes (`bold`, `link`, `code_inline`) draw as runs of one text view; style them with the `styles` prop.
+- `styles` entries are `{ ...textKeys, layout, style }`. Text keys are `color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor`.
+- `onLinkPress(href)` returns `false` to stop the built-in handler, which opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs.
+- Failures are `MarkdownError` objects with stable `code` and `source` fields. `<Markdown>` reports them through `onError(error, phase, pluginName?)`.
+- After a change to a `*.nitro.ts` file, run `bun run codegen`. Do not edit `packages/nitro-markdown/nitrogen/generated`.
+
+## Docs
+
+- [README](README.md): install, quick start, and a short section for each feature.
+- [API reference](docs/api.md): every component, hook, function, prop, parser option, node type and error code.
+- [Markdown support](docs/markdown-support.md): what each construct does, the option that turns it on, and edge cases.
+- [Theming](docs/theming.md): theme tokens, the built-in themes and their palette, per-node styles.
+- [Streaming](docs/streaming.md): sessions, `MarkdownStream`, unfinished blocks, incremental parsing.
+- [Headless](docs/headless.md): the parser and the AST without the renderer.
+
+## Project
+
+- [Changelog](CHANGELOG.md): changes per release, with breaking changes first.
+- [Security policy](SECURITY.md): URL and HTML rules, supported versions.
+- [Third-party notices](THIRD_PARTY_NOTICES.md): vendored code and its licenses.
+
+## Optional
+
+- [Contributing](CONTRIBUTING.md): repository layout, commands and tests. In the repository only.
+- [AGENTS.md](AGENTS.md): rules for agents that change this repository. In the repository only.
+- [Native libraries](docs/native-libraries.md): the native libraries in use and the ones that were rejected.
+- [Incremental parsing design](docs/design/incremental-parsing.md): how a stream reuses AST nodes.

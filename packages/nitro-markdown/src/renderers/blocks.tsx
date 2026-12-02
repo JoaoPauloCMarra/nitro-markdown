@@ -441,7 +441,7 @@ type TaskListItemProps = {
 
 export const TaskListItem: FC<TaskListItemProps> = ({ checked, loose, rtl, attributes, children, nodeStyle }) => {
   const { theme } = useMarkdownContext();
-  const accent = theme.colors.accent ?? "#2563eb";
+  const accent = theme.colors.accent ?? "#3b3f8c";
   const lineHeight = lineHeightFor(attributes, undefined);
   return (
     <View

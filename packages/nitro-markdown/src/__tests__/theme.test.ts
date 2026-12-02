@@ -17,8 +17,8 @@ describe("darkMarkdownTheme", () => {
   });
 
   it("uses dark surfaces and light text", () => {
-    expect(darkMarkdownTheme.colors.surface).toBe("#0f172a");
-    expect(darkMarkdownTheme.colors.text).toBe("#e2e8f0");
+    expect(darkMarkdownTheme.colors.surface).toBe("#151735");
+    expect(darkMarkdownTheme.colors.text).toBe("#e4e6fa");
     expect(darkMarkdownTheme.colors.text).not.toBe(
       defaultMarkdownTheme.colors.text,
     );
@@ -32,7 +32,50 @@ describe("darkMarkdownTheme", () => {
   it("works as a base for mergeThemes", () => {
     const result = mergeThemes(darkMarkdownTheme, { colors: { link: "#fff" } });
     expect(result.colors.link).toBe("#fff");
-    expect(result.colors.surface).toBe("#0f172a");
+    expect(result.colors.surface).toBe("#151735");
+  });
+});
+
+const luminance = (hex: string): number => {
+  const channel = (offset: number) => {
+    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+};
+
+const contrast = (a: string, b: string): number => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+};
+
+describe.each([
+  ["default", defaultMarkdownTheme],
+  ["dark", darkMarkdownTheme],
+])("%s theme contrast", (_name, theme) => {
+  const { colors } = theme;
+  const tokens = Object.values(colors.codeTokenColors ?? {});
+
+  it.each([
+    ["text", colors.text, colors.surface],
+    ["heading", colors.heading, colors.surface],
+    ["muted text", colors.textMuted, colors.surface],
+    ["link", colors.link, colors.surface],
+    ["link in a table row", colors.link, colors.tableRowOdd],
+    ["code", colors.code, colors.codeBackground],
+    ["code language", colors.codeLanguage, colors.codeBackground],
+    ["table header", colors.tableHeaderText, colors.tableHeader],
+    ["highlighted text", colors.text, colors.highlight],
+    // List markers and the triangle of a details block draw in the accent.
+    ["list marker", colors.accent, colors.surface],
+    ...Object.entries(colors.alerts ?? {}).map(([kind, color]) => [`${kind} alert title`, color, colors.surfaceLight]),
+    ...tokens.map((token, index) => [`code token ${index}`, token, colors.codeBackground]),
+  ])("%s has a contrast of 4.5:1 or more", (_role, foreground, background) => {
+    expect(contrast(foreground!, background!)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("has a color for each of the 7 code token types", () => {
+    expect(tokens.length).toBeGreaterThanOrEqual(7);
   });
 });
 
@@ -114,37 +157,3 @@ describe("mergeThemes", () => {
     expect(result).not.toBe(defaultMarkdownTheme);
   });
 });
-
-describe("code token palette contrast", () => {
-  const luminance = (hex: string): number => {
-    const channels = [1, 3, 5].map((offset) => {
-      const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-      return value <= 0.03928
-        ? value / 12.92
-        : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
-  };
-  const contrast = (foreground: string, background: string): number => {
-    const [light, dark] = [luminance(foreground), luminance(background)].sort(
-      (a, b) => b - a,
-    );
-    return (light! + 0.05) / (dark! + 0.05);
-  };
-
-  it.each([
-    ["default", defaultMarkdownTheme],
-    ["dark", darkMarkdownTheme],
-  ])("keeps every %s theme token at WCAG AA contrast on the code background", (_name, theme) => {
-    const background = theme.colors.codeBackground!;
-    const tokens = Object.entries(theme.colors.codeTokenColors ?? {});
-    expect(tokens.length).toBeGreaterThanOrEqual(7);
-    for (const [token, color] of tokens) {
-      expect({ token, ratio: contrast(color!, background) >= 4.5 }).toEqual({
-        token,
-        ratio: true,
-      });
-    }
-  });
-});
-

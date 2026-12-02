@@ -1,6 +1,9 @@
 <resources>
+  <!-- The app draws one dark indigo theme, so the system bars have light icons in day and night mode. -->
   <style name="NitroUITheme" parent="Theme.Material3.DayNight.NoActionBar">
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:windowBackground">@color/ink</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
   </style>
+  <color name="ink">#151735</color>
 </resources>

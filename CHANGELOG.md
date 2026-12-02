@@ -46,8 +46,11 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - iOS: a tap within 10 points of a link counts as a tap on it, so a short link such as a footnote number can be pressed.
 - Android: raised and lowered text in a text view with the natural line height is not clipped.
 
+- The package holds its guides: `docs/` (API reference, Markdown support, theming, streaming, headless) and `llms.txt`, an index for AI assistants.
+
 ### Changed
 
+- `defaultMarkdownTheme`, `darkMarkdownTheme` and `minimalMarkdownTheme` use one indigo palette. The light theme has text `#151735`, and links and accent `#3b3f8c`. The dark theme has a surface of `#151735`, text `#e4e6fa`, and links and accent `#a8aef0`. Text, links, list markers, alert titles and code have a contrast of 4.5:1 or more in both themes. To keep the earlier colors, pass them in `theme.colors`. Alert and code token colors did not change.
 - `virtualize` renders top-level blocks in a native NitroUI `List` that fills its parent and scrolls.
 - Tables fill the available width. Each column starts at the width of its longest word and on iOS never shrinks below it, so words do not break inside cells. The estimate counts the bold header text and custom `styles.table_cell.layout` padding. When the columns do not fit, the table scrolls horizontally on iOS. On Android the table fits its width and long words can break, because NitroUI `ScrollView` cannot scroll sideways yet.
 - `MarkdownTextView` throws a JS error for a run with a non-finite `fontSize` or `fontWeight`, or a `color` that is not `0xRRGGBBAA`, on iOS and Android.
@@ -64,7 +67,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `<br>` is a line break, with or without `options.html`. Without it the parser gives a `line_break` node, so headless users see the break too; `\<br>` and `<br>` in code stay text. With `options.html`, an HTML comment renders nothing.
 - An image draws at its own size and shrinks to the width of its parent. Before, every image filled the width, so a small image was blurred. Inside a heading or a table cell an image shows as its alt text. Text next to an image in the same paragraph has no stray space.
 - A block of text that starts with a Hebrew or Arabic letter starts at the right edge on iOS and Android. `textAlign: "left"` and `"right"` now mean the edges of the view on Android for right-to-left text too.
-- Lists: the paragraphs of a loose item have space between them, the numbers of an ordered list end at one edge in a column sized to the widest number, and nesting stops indenting after six levels. Before, the text of a list 10 levels deep had no width left and did not show.
+- Lists: the paragraphs of a loose item have space between them, the numbers of an ordered list end at one edge in a column sized to the widest number, and nesting stops indenting after five levels. Before, the text of a list 10 levels deep had no width left and did not show.
 - Inline code in a heading scales with the heading. Before, it kept the body code size.
 - Code blocks wrap long lines. The user can select and copy their text.
 - Text follows the OS text size setting (Dynamic Type on iOS, font scale on Android), with the line height. A change of the setting while the app runs applies to text that is set after it.

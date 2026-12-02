@@ -24,6 +24,8 @@
     "SECURITY.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
+    "docs",
+    "llms.txt",
     "!**/__tests__",
     "!**/__fixtures__",
     "!**/*.harness.ts",
