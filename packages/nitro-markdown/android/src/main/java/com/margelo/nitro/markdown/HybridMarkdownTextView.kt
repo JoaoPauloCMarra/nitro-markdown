@@ -158,6 +158,10 @@ private constructor(
 
 /** Gives each line exactly [height] pixels, scaling ascent and descent alike. */
 private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {
+  /** The part of a line below the baseline, from the last line that gave its own metrics. */
+  private var descentShare = 0.2f
+  private var followsTallFormula = false
+
   override fun chooseHeight(
     text: CharSequence,
     start: Int,
@@ -166,15 +170,20 @@ private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {
     lineHeight: Int,
     fm: Paint.FontMetricsInt,
   ) {
+    if (start == 0) followsTallFormula = false
     val natural = fm.descent - fm.ascent
     if (natural <= 0) return
     // A formula taller than the line makes its line grow.
     if (natural > height && text is Spanned &&
       text.getSpans(start, end, MarkdownMathSpan::class.java).isNotEmpty()
     ) {
+      followsTallFormula = true
       return
     }
-    fm.descent = (fm.descent * height.toFloat() / natural).roundToInt()
+    // StaticLayout carries the metrics that a tall formula line kept into the
+    // next line, so that line cannot give its own.
+    if (followsTallFormula) followsTallFormula = false else descentShare = fm.descent.toFloat() / natural
+    fm.descent = (height * descentShare).roundToInt()
     fm.ascent = fm.descent - height
     fm.top = fm.ascent
     fm.bottom = fm.descent

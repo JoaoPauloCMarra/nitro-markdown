@@ -130,6 +130,8 @@ const MATH_DOC = `# Energy $E = mc^2$
 
 The area is $\\pi r^2$ and the roots are $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$, in a paragraph long enough to wrap, so the line with the tall fraction grows and the others keep their height.
 
+A line above the tall formula. Then a formula much taller than the line, $\\dfrac{1}{1 + \\dfrac{1}{1 + \\dfrac{1}{x}}}$, with text after it that wraps to one more line below it.
+
 TeX that does not parse stays as source: $\\frac{a}{$ end.
 
 $$\\begin{aligned} (a+b)^2 &= a^2 + 2ab + b^2 \\\\ &= a^2 + b^2 + 2ab \\end{aligned}$$
