@@ -8,7 +8,7 @@ Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps o
 
 <p>
   <img src="docs/assets/example-index.png" alt="The index of the example app, with its eight demos" width="260" />
-  <img src="docs/assets/example-math.png" alt="Inline and display math in the native text view" width="260" />
+  <img src="docs/assets/example-document.png" alt="A Markdown document in the dark theme" width="260" />
   <img src="docs/assets/example-stream.png" alt="A streamed document that follows its end" width="260" />
 </p>
 

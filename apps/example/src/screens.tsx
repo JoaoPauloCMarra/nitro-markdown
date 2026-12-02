@@ -273,7 +273,7 @@ type StreamRun =
   | { kind: 'done'; run: number; index: number }
 
 const FIRST_CHUNK_DELAY_MS = 600
-const CHUNK_DELAYS_MS = [40, 120, 16] as const
+const CHUNK_DELAYS_MS = [150, 40, 16] as const
 const STREAM_PADDING = { top: 16, right: 0, bottom: 48, left: 0 } as const
 const FOLLOW_END = { followEnd: true, contentPadding: STREAM_PADDING } as const
 
@@ -317,7 +317,7 @@ function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly st
     <View layout={{ flex: 1 }}>
       <Controls>
         <PillRow>
-          <Button title={active ? 'Streaming…' : 'Start stream'} onPress={start} />
+          <Button title={active ? 'Streaming…' : 'Start stream'} active={!active} onPress={start} />
           <Button title={`Delay ${delayMs} ms`} onPress={nextDelay} />
         </PillRow>
         <Status>{`stream ${state.kind} chunks=${sent}/${chunks.length}`}</Status>

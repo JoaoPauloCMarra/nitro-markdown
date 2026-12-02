@@ -2,6 +2,7 @@
 
 const { execSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { rimrafSync } = require("rimraf");
 const { runProcess } = require("../../../scripts/process-runner.js");
@@ -361,9 +362,11 @@ async function main() {
   }
 
   log("Building test executable...");
+  // One compile job per core. Without this a Makefile build compiles one file at a time.
+  const buildJobs = Math.max(1, os.availableParallelism());
   const cmakeBuildCommand = runPerf
-    ? "cmake --build . --target MD4CParserTest --config Release"
-    : "cmake --build . --target MD4CParserTest";
+    ? `cmake --build . --target MD4CParserTest --config Release --parallel ${buildJobs}`
+    : `cmake --build . --target MD4CParserTest --parallel ${buildJobs}`;
 
   if (!(await execCommand(cmakeBuildCommand, { cwd: buildDir }))) {
     log("Build failed", "red");

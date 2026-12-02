@@ -32,6 +32,7 @@ jobs:
   validate:
     name: Validate release
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
 
     outputs:
       package_name: ${{ steps.metadata.outputs.package_name }}
@@ -101,8 +102,12 @@ jobs:
 
       - name: Install C++ coverage tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang llvm
+          if command -v clang > /dev/null && command -v llvm-profdata > /dev/null && command -v llvm-cov > /dev/null; then
+            echo "clang and the LLVM coverage tools are in the image."
+          else
+            sudo apt-get update
+            sudo apt-get install -y clang llvm
+          fi
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -176,6 +181,7 @@ jobs:
     if: ${{ github.event_name == 'release' && needs.validate.outputs.already_published != 'true' }}
     needs: validate
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -264,6 +270,7 @@ jobs:
     if: ${{ always() && needs.validate.result == 'success' && github.event_name == 'release' }}
     needs: [validate, publish]
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     env:
       PACKAGE_NAME: ${{ needs.validate.outputs.package_name }}
       PACKAGE_VERSION: ${{ needs.validate.outputs.package_version }}
