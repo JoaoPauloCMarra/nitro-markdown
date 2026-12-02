@@ -15,7 +15,7 @@ import {
 } from 'nitro-markdown'
 import { ALL_EDGE_CASES, EDGE_PLUGINS, EDGE_SECTIONS } from './edge-cases'
 import { COMPLEX_MARKDOWN, CUSTOM_RENDER_COMPONENTS, EDGE_CASE_MARKDOWN } from './markdown-test-data'
-import { Button, Controls, PillRow, Screen, Status, Type, palette } from './ui'
+import { Button, Controls, Hint, PillRow, Screen, Status, Type, palette } from './ui'
 
 const PARSER_OPTIONS = { gfm: true, math: true } as const
 // The app has a dark indigo ground, so every document uses the dark theme.
@@ -321,10 +321,13 @@ function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly st
           <Button title={`Delay ${delayMs} ms`} onPress={nextDelay} />
         </PillRow>
         <Status>{`stream ${state.kind} chunks=${sent}/${chunks.length}`}</Status>
-        <Status>{`delay ${delayMs} ms per chunk, first after ${FIRST_CHUNK_DELAY_MS} ms`}</Status>
+        <Status>{`delay ${delayMs} ms, first after ${FIRST_CHUNK_DELAY_MS} ms`}</Status>
       </Controls>
       {/* The list follows the end of the text until the user drags it. A new run follows again. */}
       <View layout={{ flex: 1, paddingHorizontal: 16 }}>
+        {state.kind === 'idle' ? (
+          <Hint>Press Start stream. The text arrives in chunks, and the list follows its end until you drag it.</Hint>
+        ) : null}
         <MarkdownStream
           key={state.kind === 'idle' ? 0 : state.run}
           session={session}
@@ -457,7 +460,9 @@ export function BenchScreen() {
             {state.kind === 'mount' ? active.doc : `${active.doc}\n\nOne more paragraph appended.`}
           </Markdown>
         </RenderProbe>
-      ) : null}
+      ) : (
+        <Hint>Pick a case. It mounts the document 10 times and appends a paragraph each time, then shows the times to the next frame.</Hint>
+      )}
     </Screen>
   )
 }

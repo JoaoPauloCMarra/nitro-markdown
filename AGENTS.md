@@ -81,7 +81,7 @@
 
 ## Tests on Devices
 
-- The Edge tab of the example (`apps/example/src/edge-cases.ts`) has one page per group of edge cases, and each page can stream in 7-character chunks. `edge-cases.harness.tsx` parses, renders and streams every page. Add a new case to a page there, and to the conformance corpus when the parser decides it.
+- The Edge demo of the example (`apps/example/src/edge-cases.ts`) has one page per group of edge cases, and each page can stream in 7-character chunks. `edge-cases.harness.tsx` parses, renders and streams every page. Add a new case to a page there, and to the conformance corpus when the parser decides it.
 - Do not poll the app (`wait` for a text, a snapshot) while the Bench screen runs: reading the accessibility tree of 300 text views blocks the UI thread and adds 200 ms outliers to `mount_p90`.
 - The harness API is `render`, `waitFor`, `spyOn`, `fn`; there are no module mocks. Spy on prototypes, for example `spyOn(ListDataSource.prototype, 'replaceData')`.
 - The harness root clips children to the window height. Measure tall content inside `ScrollView` / `ScrollViewContent`.
@@ -97,5 +97,5 @@
 - `scripts/audit-doc-contracts.test.ts` checks every relative link and heading anchor of the pages in its `DOC_PAGES` list. Add a new page to that list.
 - The package ships `llms.txt` and `docs/`. A new page needs an entry in `packages/nitro-markdown/scripts/sync-package-docs.cjs` and in `expectedFiles` of `scripts/publish.js`.
 - Built-in themes use the indigo ramp at the top of `src/theme.ts`. `theme.test.ts` holds text, links and code at a contrast of 4.5:1 or more; do not lower it.
-- The example app has one dark indigo theme (`apps/example/src/ui.tsx`): pass `darkMarkdownTheme` to every `Markdown` there. `Type` and `Label` draw with `MarkdownTextView`, because NitroUI `Text` has no font family and no weight above bold.
+- The example app opens on an index of its demos and shows one demo at a time (`Route` in `apps/example/src/App.tsx`). It has one dark indigo theme (`apps/example/src/ui.tsx`): pass `darkMarkdownTheme` to every `Markdown` there. `Enter`, `usePress` and the lights of `MeshField` set transforms and opacity on the native view and never through `style`, because a later render would apply a `style` value again. `Type` and `Label` draw with `MarkdownTextView`, because NitroUI `Text` has no font family and no weight above bold.
 - Web is not supported. Do not add a web entry without a real implementation.
