@@ -84,6 +84,7 @@ const PARSER_OPTION_FLAGS: Record<keyof ParserOptions, true> = {
   gfm: true,
   math: true,
   html: true,
+  latexDelimiters: true,
   sourceOffsets: true,
   maxInputLength: true,
   freezeAst: true,

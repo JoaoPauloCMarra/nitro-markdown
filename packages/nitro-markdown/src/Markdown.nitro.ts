@@ -7,6 +7,12 @@ export interface ParserOptions {
   math?: boolean;
   html?: boolean;
   /**
+   * Also read `\( … \)` as inline math and `\[ … \]` as display math, as
+   * OpenAI models write them. Needs `math`. Defaults to false, because
+   * converted HTML often holds `\[` and `\]` as escaped brackets.
+   */
+  latexDelimiters?: boolean;
+  /**
    * Include `beg`/`end` source ranges in the returned AST.
    * Defaults to true for the public parser API. Set false when the caller
    * does not map nodes back to the source text; native parsing then skips the

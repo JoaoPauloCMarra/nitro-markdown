@@ -779,7 +779,7 @@
           "children": [
             {
               "type": "text",
-              "content": "&amp; &lt;tag&gt;"
+              "content": "& <tag>"
             }
           ]
         }
@@ -980,6 +980,3346 @@
                   "type": "soft_break"
                 }
               ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "entity-numeric",
+    "markdown": "&#169; &#xA9; &#x1F600; &#0; &#xD800;",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "© © 😀 � �"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "entity-named",
+    "markdown": "a&nbsp;b &copy; &hearts; &ngE; &quot;q&quot;",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "a b © ♥ ≧̸ \"q\""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "entity-unknown",
+    "markdown": "&notanentity; &AMP &#99999999;",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "&notanentity; &AMP &#99999999;"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "entity-in-link",
+    "markdown": "[a&amp;b](https://x.com/?a=1&amp;b=2 \"T &copy; t\") ![i &lt; j](u.png)",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://x.com/?a=1&b=2",
+              "title": "T © t",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a&b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "image",
+              "href": "u.png",
+              "alt": "i < j"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "entity-in-code",
+    "markdown": "`&amp;`\n\n```\n&lt;div&gt;\n```",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code_inline",
+              "content": "&amp;"
+            }
+          ]
+        },
+        {
+          "type": "code_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "&lt;div&gt;\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-paragraph",
+    "markdown": "Here is the table:\n| a | b |\n|---|---|\n| 1 | 2 |\n\nafter",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Here is the table:"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "after"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-two-lines",
+    "markdown": "line one\nline two\n| a | b |\n|:--|--:|\n| 1 | 2 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "line one"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "line two"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "align": "left",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "align": "right",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "align": "left",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "align": "right",
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-paragraph-cell-mismatch",
+    "markdown": "text\nnot | a | header\n|---|---|",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "text"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "not | a | header"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "|---|---|"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-paragraph-no-pipe",
+    "markdown": "text\nplain line\n|---|---|",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "text"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "plain line"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "|---|---|"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-setext-heading",
+    "markdown": "text\n---\nmore | x\n--|--\n1 | 2",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "type": "text",
+              "content": "text"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "more"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-reference-definition",
+    "markdown": "[foo]: /url\n| a | b |\n|---|---|\n| [foo] | 2 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "link",
+                          "href": "/url",
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "foo"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-in-list-after-text",
+    "markdown": "- item\n  | a | b |\n  |---|---|\n  | 1 | 2 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "item"
+                },
+                {
+                  "type": "table",
+                  "children": [
+                    {
+                      "type": "table_head",
+                      "children": [
+                        {
+                          "type": "table_row",
+                          "children": [
+                            {
+                              "type": "table_cell",
+                              "isHeader": true,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "a"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "table_cell",
+                              "isHeader": true,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "b"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_body",
+                      "children": [
+                        {
+                          "type": "table_row",
+                          "children": [
+                            {
+                              "type": "table_cell",
+                              "isHeader": false,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "1"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "table_cell",
+                              "isHeader": false,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "2"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-paragraph-escaped-pipe",
+    "markdown": "intro\na \\| b | c\n---|---\n1 | 2",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "intro"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a | b"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "c"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-escaped-pipe-and-code",
+    "markdown": "| a | b |\n|---|---|\n| x \\| y | `a \\| b` |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "x | y"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "code_inline",
+                          "content": "a | b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-missing-and-extra-cells",
+    "markdown": "| a | b |\n|---|---|\n| only one |\n| 1 | 2 | 3 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "only one"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false
+                    }
+                  ]
+                },
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-single-column",
+    "markdown": "| a |\n|---|\n| 1 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-no-outer-pipes",
+    "markdown": "a | b\n--|--\n1 | 2",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "1"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-in-blockquote",
+    "markdown": "> | a | b |\n> |---|---|\n> | 1 | 2 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "table",
+              "children": [
+                {
+                  "type": "table_head",
+                  "children": [
+                    {
+                      "type": "table_row",
+                      "children": [
+                        {
+                          "type": "table_cell",
+                          "isHeader": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "a"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "table_cell",
+                          "isHeader": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "b"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_body",
+                  "children": [
+                    {
+                      "type": "table_row",
+                      "children": [
+                        {
+                          "type": "table_cell",
+                          "isHeader": false,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "1"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "table_cell",
+                          "isHeader": false,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "2"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "autolink-trailing-dot",
+    "markdown": "Visit https://b.com/path. Then https://b.com/q?x=1. And www.e.com/a.b. End https://i.com/a...",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Visit "
+            },
+            {
+              "type": "link",
+              "href": "https://b.com/path",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://b.com/path"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ". Then "
+            },
+            {
+              "type": "link",
+              "href": "https://b.com/q?x=1",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://b.com/q?x=1"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ". And "
+            },
+            {
+              "type": "link",
+              "href": "http://www.e.com/a.b",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "www.e.com/a.b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ". End "
+            },
+            {
+              "type": "link",
+              "href": "https://i.com/a",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://i.com/a"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "..."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "autolink-parentheses",
+    "markdown": "See https://en.wikipedia.org/wiki/Markdown_(disambiguation) and (https://y.com/a_(b)) and https://x.com/a(b)c).",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "See "
+            },
+            {
+              "type": "link",
+              "href": "https://en.wikipedia.org/wiki/Markdown_(disambiguation)",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://en.wikipedia.org/wiki/Markdown_(disambiguation)"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and ("
+            },
+            {
+              "type": "link",
+              "href": "https://y.com/a_(b)",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://y.com/a_(b)"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ") and "
+            },
+            {
+              "type": "link",
+              "href": "https://x.com/a(b)c",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://x.com/a(b)c"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ")."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "autolink-trailing-punctuation",
+    "markdown": "At https://g.com/x: done, https://f.com/q? yes (https://c.com/x)!",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "At "
+            },
+            {
+              "type": "link",
+              "href": "https://g.com/x",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://g.com/x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ": done, "
+            },
+            {
+              "type": "link",
+              "href": "https://f.com/q",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://f.com/q"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "? yes ("
+            },
+            {
+              "type": "link",
+              "href": "https://c.com/x",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "https://c.com/x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ")!"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "autolink-email",
+    "markdown": "Mail first.last+tag@sub.example.co.uk. Or a@b.c, ok.",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Mail "
+            },
+            {
+              "type": "link",
+              "href": "mailto:first.last+tag@sub.example.co.uk",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "first.last+tag@sub.example.co.uk"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ". Or "
+            },
+            {
+              "type": "link",
+              "href": "mailto:a@b.c",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a@b.c"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": ", ok."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-inline",
+    "markdown": "Inline \\(a^2 + b^2\\) and f\\(x\\)y and **\\(z\\)** and \\( w \\).",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Inline "
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a^2 + b^2"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and f"
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "y and "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "z"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and "
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": " w "
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-display-fence",
+    "markdown": "Before\n\n\\[\nE = mc^2\n\\]\n\nAfter",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Before"
+            }
+          ]
+        },
+        {
+          "type": "math_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "E = mc^2\n"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "After"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-display-line",
+    "markdown": "\\[ x = \\frac{1}{2} \\]",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "math_block",
+              "children": [
+                {
+                  "type": "text",
+                  "content": " x = \\frac{1}{2} "
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-display-in-sentence",
+    "markdown": "So \\[x = 1\\] holds, but word\\[y\\] stays.",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "So "
+            },
+            {
+              "type": "math_block",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x = 1"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " holds, but word[y] stays."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-off-by-default",
+    "markdown": "Inline \\(a\\) and \\[b\\].",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Inline (a) and [b]."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-need-math",
+    "markdown": "Inline \\(a\\) and \\[b\\].",
+    "options": {
+      "latexDelimiters": true,
+      "math": false
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Inline (a) and [b]."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-unclosed",
+    "markdown": "Open \\(x^2 and \\[y and (plain) text.",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Open (x^2 and [y and (plain) text."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-in-code",
+    "markdown": "`\\(not math\\)` and\n\n```\n\\(code\\) \\[code\\]\n```\n\n    indented \\(code\\) \\[x\\]",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code_inline",
+              "content": "\\(not math\\)"
+            },
+            {
+              "type": "text",
+              "content": " and"
+            }
+          ]
+        },
+        {
+          "type": "code_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "\\(code\\) \\[code\\]\n"
+            }
+          ]
+        },
+        {
+          "type": "code_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "indented \\(code\\) \\[x\\]\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-escaped-backslash",
+    "markdown": "\\\\(not math\\\\) ok",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "\\(not math\\) ok"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-dollar-inside",
+    "markdown": "\\(a $ b\\) and $5 \\( x \\) end",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "(a $ b) and $5 "
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": " x "
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " end"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-row-spacing",
+    "markdown": "\\[ \\begin{matrix} a \\\\[2pt] b \\end{matrix} \\]",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "math_block",
+              "children": [
+                {
+                  "type": "text",
+                  "content": " \\begin{matrix} a \\\\[2pt] b \\end{matrix} "
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-link",
+    "markdown": "[a \\(x\\)](https://e.com/\\(y\\)) text",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://e.com/(y)",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a "
+                },
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " text"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-list-and-table",
+    "markdown": "1. Solve \\(x\\):\n   \\[\n   y = 2\n   \\]\n\n| a | b |\n|---|---|\n| \\(x\\) | \\[y\\] |",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": true,
+          "start": 1,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Solve "
+                },
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "x"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": ":"
+                },
+                {
+                  "type": "math_block",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "y = 2\n"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "math_inline",
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "math_block",
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "y"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-blank-line",
+    "markdown": "\\(a\n\nb\\) and \\(\\) and \\[ \\]",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "(a"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "b) and () and [ ]"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "latex-delimiters-unicode",
+    "markdown": "é \\(α + β\\) 你好 \\[x\\] 🌍 end",
+    "options": {
+      "latexDelimiters": true
+    },
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "é "
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "α + β"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " 你好 "
+            },
+            {
+              "type": "math_block",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " 🌍 end"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "math-currency",
+    "markdown": "It costs $5 and $10 today. Price: $20, then $30. Also $x$ is math.",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "It costs $5 and $10 today. Price: $20, then $30. Also "
+            },
+            {
+              "type": "math_inline",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " is math."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "math-in-emphasis-and-link",
+    "markdown": "**$x$** and *$y$* and [$z$](u)",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "y"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and "
+            },
+            {
+              "type": "link",
+              "href": "u",
+              "children": [
+                {
+                  "type": "math_inline",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "z"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "math-display-in-sentence",
+    "markdown": "Before $$a = b$$ after.",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Before "
+            },
+            {
+              "type": "math_block",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a = b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " after."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "math-not-in-code",
+    "markdown": "```\n$not math$\n```\n`$also not$`",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "code_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "$not math$\n"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code_inline",
+              "content": "$also not$"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fence-nested-four-backticks",
+    "markdown": "````md\n```js\nx\n```\n````",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "code_block",
+          "language": "md",
+          "children": [
+            {
+              "type": "text",
+              "content": "```js\nx\n```\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fence-tilde-with-info",
+    "markdown": "~~~js title=\"a.js\" {1,3}\nx\n~~~",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "code_block",
+          "language": "js",
+          "children": [
+            {
+              "type": "text",
+              "content": "x\n"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fence-in-list-item",
+    "markdown": "1. Step\n\n   ```sh\n   npm i\n   ```\n\n2. Next",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": true,
+          "start": 1,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "Step"
+                    }
+                  ]
+                },
+                {
+                  "type": "code_block",
+                  "language": "sh",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "npm i\n"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "Next"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fence-empty",
+    "markdown": "```\n```",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "code_block"
+        }
+      ]
+    }
+  },
+  {
+    "name": "code-indented",
+    "markdown": "para\n\n    indented code\n    more\n\npara",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "para"
+            }
+          ]
+        },
+        {
+          "type": "code_block",
+          "children": [
+            {
+              "type": "text",
+              "content": "indented code\nmore\n"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "para"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "list-loose-with-paragraphs",
+    "markdown": "- a\n\n- b\n\n  second para\n\n- c",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "a"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "b"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "second para"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "c"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "list-ordered-paren-start",
+    "markdown": "99) a\n100) b",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": true,
+          "start": 99,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a"
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "list-marker-change-splits",
+    "markdown": "- a\n* b\n+ c",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "list-interrupts-paragraph",
+    "markdown": "Some text\n- a\n- b",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "Some text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a"
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "task-list-nested",
+    "markdown": "- [x] a\n  - [ ] b\n    - [X] c\n- [ ]",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": false,
+          "children": [
+            {
+              "type": "task_list_item",
+              "checked": true,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a"
+                },
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "children": [
+                    {
+                      "type": "task_list_item",
+                      "checked": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "b"
+                        },
+                        {
+                          "type": "list",
+                          "ordered": false,
+                          "children": [
+                            {
+                              "type": "task_list_item",
+                              "checked": true,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "content": "c"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "task_list_item",
+              "checked": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "task-list-ordered",
+    "markdown": "1. [x] done\n2. [ ] todo",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "list",
+          "ordered": true,
+          "start": 1,
+          "children": [
+            {
+              "type": "task_list_item",
+              "checked": true,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "done"
+                }
+              ]
+            },
+            {
+              "type": "task_list_item",
+              "checked": false,
+              "children": [
+                {
+                  "type": "text",
+                  "content": "todo"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "heading-setext",
+    "markdown": "Title\n===\n\nSub\n---",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "content": "Title"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "type": "text",
+              "content": "Sub"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "heading-edge",
+    "markdown": "#notheading\n\n####### seven\n\n## trailing hashes ##\n\n# [Title](https://a.com) `code`",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "#notheading"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "####### seven"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "type": "text",
+              "content": "trailing hashes"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "link",
+              "href": "https://a.com",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Title"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "code_inline",
+              "content": "code"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "blockquote-lazy-and-blocks",
+    "markdown": "> quote\ncontinues lazily\n\n> - list in quote\n>\n> ```js\n> code\n> ```",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "quote"
+                },
+                {
+                  "type": "soft_break"
+                },
+                {
+                  "type": "text",
+                  "content": "continues lazily"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "list",
+              "ordered": false,
+              "children": [
+                {
+                  "type": "list_item",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "list in quote"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "code_block",
+              "language": "js",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "code\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "line-endings-crlf",
+    "markdown": "line1\r\nline2\r\n\r\n# H\r\n",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "line1"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "line2"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 1,
+          "children": [
+            {
+              "type": "text",
+              "content": "H"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "link-reference-styles",
+    "markdown": "[foo][1] and [bar] and [Baz][].\n\n[1]: https://example.com/1 \"One\"\n[bar]: https://example.com/bar\n[baz]: <https://example.com/baz>",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.com/1",
+              "title": "One",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "foo"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and "
+            },
+            {
+              "type": "link",
+              "href": "https://example.com/bar",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "bar"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " and "
+            },
+            {
+              "type": "link",
+              "href": "https://example.com/baz",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "Baz"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "link-edge",
+    "markdown": "[](https://empty.com) [text]() [a](<url with spaces>) [x](https://a.com/(paren)) [nested [brackets]](u)",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://empty.com"
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "link",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "text"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "link",
+              "href": "url with spaces",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "link",
+              "href": "https://a.com/(paren)",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "x"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "link",
+              "href": "u",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "nested [brackets]"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "image-in-link",
+    "markdown": "[![badge](https://img.shields.io/badge/a-b-green.svg)](https://example.com)",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "href": "https://example.com",
+              "children": [
+                {
+                  "type": "image",
+                  "href": "https://img.shields.io/badge/a-b-green.svg",
+                  "alt": "badge"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "emphasis-edge",
+    "markdown": "**bold**text a*b*c _a_b_ snake_case_word 2*3*4 ***a** b* **a *b* c**",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "text a"
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "c "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a_b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " snake_case_word 2"
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "3"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": "4 "
+            },
+            {
+              "type": "italic",
+              "children": [
+                {
+                  "type": "bold",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": " b"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "bold",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "a "
+                },
+                {
+                  "type": "italic",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "b"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "content": " c"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "strikethrough-edge",
+    "markdown": "~one~ ~~two~~ ~~~three~~~ a~~b~~c",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "strikethrough",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "one"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " "
+            },
+            {
+              "type": "strikethrough",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "two"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "content": " ~~~three~~~ a~~b~~c"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "escapes-all",
+    "markdown": "\\* \\_ \\# \\[ \\] \\\\ \\` \\$ \\| 1\\. not list",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "* _ # [ ] \\ ` $ | 1. not list"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "break-tag-is-text",
+    "markdown": "| A |\n| - |\n| line1<br>line2 |\n\none<br/>two",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "table",
+          "children": [
+            {
+              "type": "table_head",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": true,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "A"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_body",
+              "children": [
+                {
+                  "type": "table_row",
+                  "children": [
+                    {
+                      "type": "table_cell",
+                      "isHeader": false,
+                      "children": [
+                        {
+                          "type": "text",
+                          "content": "line1<br>line2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "one<br/>two"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unclosed-inline",
+    "markdown": "**unclosed bold and `unclosed code and [unclosed link](http://",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "**unclosed bold and `unclosed code and [unclosed link](http://"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "empty-document",
+    "markdown": "",
+    "options": {},
+    "expected": {
+      "type": "document"
+    }
+  },
+  {
+    "name": "whitespace-document",
+    "markdown": "   \n\t\n",
+    "options": {},
+    "expected": {
+      "type": "document"
+    }
+  },
+  {
+    "name": "table-after-paragraph-in-blockquote",
+    "markdown": "> text\n> | a | b |\n> |---|---|\n> | 1 | 2 |",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "text"
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "children": [
+                {
+                  "type": "table_head",
+                  "children": [
+                    {
+                      "type": "table_row",
+                      "children": [
+                        {
+                          "type": "table_cell",
+                          "isHeader": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "a"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "table_cell",
+                          "isHeader": true,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "b"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_body",
+                  "children": [
+                    {
+                      "type": "table_row",
+                      "children": [
+                        {
+                          "type": "table_cell",
+                          "isHeader": false,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "1"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "table_cell",
+                          "isHeader": false,
+                          "children": [
+                            {
+                              "type": "text",
+                              "content": "2"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-paragraph-lone-pipe",
+    "markdown": "para\n|\n|-|",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "para"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "|"
+            },
+            {
+              "type": "soft_break"
+            },
+            {
+              "type": "text",
+              "content": "|-|"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "table-after-lazy-quote-line",
+    "markdown": "> text\n| a | b |\n|---|---|",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "content": "text"
+                },
+                {
+                  "type": "soft_break"
+                },
+                {
+                  "type": "text",
+                  "content": "| a | b |"
+                },
+                {
+                  "type": "soft_break"
+                },
+                {
+                  "type": "text",
+                  "content": "|---|---|"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "math-sentinel-byte-is-text",
+    "markdown": "a \u0001$ b$ c",
+    "options": {},
+    "expected": {
+      "type": "document",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "content": "a \u0001$ b$ c"
             }
           ]
         }

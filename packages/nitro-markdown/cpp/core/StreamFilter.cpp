@@ -113,12 +113,39 @@ bool isPartialDelimiterRow(std::string_view row, std::size_t headerCells) {
     return row.find_first_not_of("|-: \t") == npos && tableCells(row).size() <= headerCells;
 }
 
+// A table may interrupt a paragraph, so its header is not always the first
+// line of the block: it is the line before the delimiter row, or a row of
+// pipes that follows prose while the delimiter row has not ended.
+std::size_t tableStart(const Lines& lines, std::size_t start, std::size_t last) {
+    for (std::size_t i = start; i < last; i++) {
+        const std::string_view header = tableRow(lines[i]);
+        if (
+            header.find('|') != npos &&
+            isDelimiterRow(tableRow(lines[i + 1]), tableCells(header).size())
+        ) {
+            return i;
+        }
+    }
+    const auto piped = [&lines](std::size_t i) {
+        const std::string_view row = tableRow(lines[i]);
+        return !row.empty() && row.front() == '|';
+    };
+    if (last > start && piped(last) && !piped(last - 1)) return last;
+    if (
+        last > start + 1 && piped(last - 1) && !piped(last - 2) &&
+        isPartialDelimiterRow(tableRow(lines[last]), tableCells(tableRow(lines[last - 1])).size())
+    ) {
+        return last - 1;
+    }
+    return start;
+}
+
 void cutPendingTable(Document& doc, const StreamFilterOptions& options, bool terminated) {
     if (!options.gfmTables) return; // a row of pipes is prose
     const Lines& lines = doc.lines;
     const std::size_t last = lastNonBlankLine(lines);
     if (!trailingBlockIsOpen(lines, last)) return;
-    const std::size_t start = blockStart(lines, last);
+    const std::size_t start = tableStart(lines, blockStart(lines, last), last);
     if (lines[start].code) return;
     const std::string_view header = tableRow(lines[start]);
     const std::size_t lineCount = last - start + 1;

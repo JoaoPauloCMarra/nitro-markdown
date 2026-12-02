@@ -60,6 +60,14 @@ export type MarkdownTheme = {
       type?: string;
       default?: string;
     };
+    /** The accent of each GitHub alert kind (`> [!NOTE]`). An unset kind uses the default palette. */
+    alerts?: {
+      note?: string;
+      tip?: string;
+      important?: string;
+      warning?: string;
+      caution?: string;
+    };
   };
   spacing: {
     xs: number;
@@ -122,6 +130,13 @@ export const defaultMarkdownTheme: MarkdownTheme = {
       operator: "#0e7490",
       punctuation: "#334155",
       type: "#854d0e",
+    },
+    alerts: {
+      note: "#0969da",
+      tip: "#1a7f37",
+      important: "#8250df",
+      warning: "#9a6700",
+      caution: "#d1242f",
     },
   },
   spacing: {
@@ -188,6 +203,13 @@ export const darkMarkdownTheme: MarkdownTheme = {
       operator: "#89ddff",
       punctuation: "#89ddff",
       type: "#ffcb6b",
+    },
+    alerts: {
+      note: "#4493f8",
+      tip: "#3fb950",
+      important: "#ab7df8",
+      warning: "#d29922",
+      caution: "#f85149",
     },
   },
 };

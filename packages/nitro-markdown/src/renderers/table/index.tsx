@@ -21,15 +21,16 @@ const paddingOf = (layout: MarkdownLayoutStyle, edge: "paddingLeft" | "paddingRi
   return typeof value === "number" ? value : 0;
 };
 
-const alignOf = (align: string | undefined): "left" | "center" | "right" =>
-  align === "center" || align === "right" ? align : "left";
+// A column with no alignment follows the direction of the text in each cell.
+const alignOf = (align: string | undefined): "left" | "center" | "right" | undefined =>
+  align === "left" || align === "center" || align === "right" ? align : undefined;
 
 type TableCellProps = {
   cell: MarkdownNode | undefined;
   weight: number;
   basis: number;
   minWidth: number;
-  align: "left" | "center" | "right";
+  align: "left" | "center" | "right" | undefined;
   attributes: TextAttributes;
 };
 
@@ -54,7 +55,11 @@ const TableCell: FC<TableCellProps> = ({ cell, weight, basis, minWidth, align, a
       )}
       style={blockStyle(undefined, styles?.table_cell)}
     >
-      <TextBlockView block={block} lineHeight={lineHeightFor(attributes, styles?.table_cell)} textAlign={align} />
+      <TextBlockView
+        block={block}
+        lineHeight={lineHeightFor(attributes, styles?.table_cell)}
+        {...(align ? { textAlign: align } : {})}
+      />
     </View>
   );
 };

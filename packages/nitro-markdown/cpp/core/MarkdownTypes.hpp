@@ -162,6 +162,8 @@ struct ParserOptions {
     bool gfm = true;
     bool math = true;
     bool html = false;
+    // Also read `\( … \)` as inline math and `\[ … \]` as display math. Needs `math`.
+    bool latexDelimiters = false;
     bool sourceOffsets = true;
     size_t maxInputLength = 0; // bytes; 0 = default hard cap
 };

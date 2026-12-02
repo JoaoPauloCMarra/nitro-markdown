@@ -129,6 +129,25 @@ Custom renderers apply to block nodes: `heading`, `paragraph`, `blockquote`, `li
 
 Each column starts at the width of its longest word and shares the spare width in proportion to its longest cell. When the columns do not fit, the table scrolls horizontally on iOS. On Android, NitroUI `ScrollView` cannot scroll sideways yet ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)), so the table fits its width and long words can break. `tableOptions.minColumnWidth` sets the narrowest column (default 60).
 
+A table can start on the line after a paragraph, with no blank line between them, as in GFM. `<br>` in a cell breaks the line. `\|` is a pipe, also inside inline code.
+
+## Markdown support
+
+The parser reads CommonMark and GFM. These cases have tests in the conformance corpus (`src/__fixtures__/conformance-corpus.json`) and a page in the Edge tab of the example app.
+
+| Markdown | Behavior |
+| --- | --- |
+| `\( … \)` and `\[ … \]` | Math, with `options={{ math: true, latexDelimiters: true }}`. OpenAI models write math this way. Off by default: converted HTML often holds `\[` and `\]` as escaped brackets. Code keeps its backslashes, and delimiters that do not close stay text. |
+| `$5 and $10` | Text. A `$` opens math only after a space or punctuation, and closes it only before a space or punctuation. Write `\$` for a literal dollar next to math. |
+| `&amp;`, `&#169;`, `&#x1F600;` | Decoded in text, link URLs, titles and alt text. Not in code. An unknown name stays as written. |
+| `https://a.com/path.` | The link ends before the dot. `(…)` in a path stays in the link when the parentheses are balanced. |
+| `<br>`, `<br/>` | A line break, with or without `options.html`. Other tags show as source. |
+| `<!-- comment -->` | Renders nothing, with `options.html`. |
+| `> [!NOTE]` | A GitHub alert: `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION` get a title and an accent from `theme.colors.alerts`. Other quotes are plain. |
+| `[![badge](img)](url)` | A tappable image. Images next to each other share a row that wraps. |
+| Right-to-left text | A block whose first letter is Hebrew or Arabic starts at the right edge. `textAlign` in `styles` overrides it. |
+| Lists | A loose list has space between its paragraphs. The numbers of an ordered list end at one edge. Lists stop indenting after six levels, so deep text keeps its width. |
+
 ## Large documents
 
 ```tsx
@@ -144,6 +163,7 @@ Each column starts at the width of its longest word and shares the spare width i
 - The built-in link handler opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs, through `Linking` from `nitro-ui-core`.
 - `onLinkPress` receives the original, unvalidated href. Return `false` for links you handle; return `true` or nothing to let the validated fallback open it.
 - Remote images load by default. For untrusted content, set `imageOptions={{ remoteImages: "deny" }}` or `imageOptions={{ allowedHosts: ["example.com"] }}`.
+- An image draws at its own size and shrinks to the width of its parent. It shows its alt text while it loads and when it fails. Inside a heading or a table cell an image is its alt text.
 - Raw HTML becomes AST nodes only with `options.html`. It is never executed.
 
 See [SECURITY.md](SECURITY.md).
@@ -156,6 +176,10 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 
 - Text follows the OS text size setting, but a change of the setting while the app runs applies only to text that is set after it. NitroUI text outside the Markdown does not follow the setting on iOS.
 - Custom renderers for inline nodes are not called inside paragraphs (see [Custom renderers](#custom-renderers)).
+- Not parsed: footnotes (`[^1]`), definition lists, `==highlight==`, `^sup^`, heading ids (`{#id}`) and emoji shortcodes (`:smile:`). They show as text. A `beforeParse` plugin can rewrite them.
+- HTML is not rendered. With `options.html`, tags other than `<br>` and comments show as source; a custom `html_block` renderer can draw them.
+- In a right-to-left list item the marker stays at the left. Alert titles are in English; a custom `blockquote` renderer can change them.
+- A line of TeX that starts with `+`, `-` or a number and a dot inside `$$ … $$` on the same lines as text starts a Markdown list. Put display math on its own lines.
 
 ## Migrating from react-native-nitro-markdown
 

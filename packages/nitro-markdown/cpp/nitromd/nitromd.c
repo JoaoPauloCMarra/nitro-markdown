@@ -3694,6 +3694,15 @@ md_collect_marks(MD_CTX* ctx, const MD_LINE* lines, MD_SIZE n_lines, int table_m
                         flags &= ~MD_MARK_POTENTIAL_OPENER;
                     if(tmp < line->end  &&  !ISUNICODEWHITESPACE(tmp)  &&  !ISUNICODEPUNCT(tmp))
                         flags &= ~MD_MARK_POTENTIAL_CLOSER;
+                    /* NitroMarkdown: a "$" that the wrapper wrote for "\(" or "\)"
+                     * has the byte 0x01 on its outer side. It only opens or only
+                     * closes, next to any character. */
+                    if(ctx->parser.flags & MD_FLAG_NITROMD_MATHSENTINEL) {
+                        if(off > line->beg  &&  CH(off-1) == _T('\x01'))
+                            flags = MD_MARK_POTENTIAL_OPENER;
+                        else if(tmp < line->end  &&  CH(tmp) == _T('\x01'))
+                            flags = MD_MARK_POTENTIAL_CLOSER;
+                    }
                     if(flags != 0)
                         ADD_MARK(ch, off, tmp, flags);
                 }
@@ -4591,10 +4600,12 @@ md_analyze_permissive_autolink(MD_CTX* ctx, int mark_index)
         return;
 
     if(opener->ch != '@') {
-        /* Scan for path segment. */
+        /* Scan for path segment.
+         * NitroMarkdown: "()" are path characters, so ".../Name_(topic)" is
+         * one link. The segment scan keeps them balanced. */
         if(end < line_end  &&  CH(end) == _T('/')) {
             if(md_analyze_permissive_autolink_segment(ctx, end+1, line_end, &end, false,
-                        _T('/'), _T(".+-_~%"), NULL, &right_cursor) < 0)
+                        _T('/'), _T(".+-_~%()"), NULL, &right_cursor) < 0)
                 return;
 
             /* Path can also end with additional '/' if its a directory. */
@@ -4615,11 +4626,16 @@ md_analyze_permissive_autolink(MD_CTX* ctx, int mark_index)
                         _T('\0'), NULL, _T(".-+_"), &right_cursor) < 0)
                 return;
         }
+
+        /* NitroMarkdown: a dot that ends the URL ends the sentence, as in GFM. */
+        while(end > opener->end  &&  CH(end-1) == _T('.'))
+            end--;
     }
 
     /* Verify there's line boundary, whitespace, allowed punctuation or
-     * resolved closer mark just after the suspected autolink. */
-    if(end < line_end  &&  !ISUNICODEWHITESPACE(end)  &&  !ISANYOF(end, _T(")}].!?,;"))) {
+     * resolved closer mark just after the suspected autolink.
+     * NitroMarkdown: a colon or a quote may follow too. */
+    if(end < line_end  &&  !ISUNICODEWHITESPACE(end)  &&  !ISANYOF(end, _T(")}].!?,;:\"'"))) {
         MD_MARK* mark;
 
         mark = md_scan_right_for_resolved_mark(ctx, right_cursor, end, &right_cursor);
@@ -6215,6 +6231,50 @@ md_is_table_underline(MD_CTX* ctx, OFF beg, OFF* p_end, unsigned* p_col_count)
     return true;
 }
 
+/* NitroMarkdown: as in GFM, a table may interrupt a paragraph when the last
+ * line of the paragraph has as many cells as the delimiter row. */
+static int
+md_can_table_interrupt_paragraph(MD_CTX* ctx, unsigned col_count)
+{
+    const MD_LINE* lines;
+    OFF off;
+    OFF end;
+    unsigned n_cells = 1;
+    int found_pipe = false;
+
+    if(ctx->current_block->type != MD_BLOCK_P)
+        return false;
+
+    lines = (const MD_LINE*) (ctx->current_block + 1);
+    off = lines[ctx->current_block->n_lines - 1].beg;
+    end = lines[ctx->current_block->n_lines - 1].end;
+
+    while(end > off  &&  ISWHITESPACE(end-1))
+        end--;
+    if(off < end  &&  CH(off) == _T('|')) {
+        found_pipe = true;
+        off++;
+    }
+    /* A line that is only a pipe is not a table head. */
+    if(off >= end)
+        return false;
+    if(off < end  &&  CH(end-1) == _T('|')  &&  (end-1 == off  ||  CH(end-2) != _T('\\'))) {
+        found_pipe = true;
+        end--;
+    }
+
+    for(; off < end; off++) {
+        if(CH(off) == _T('\\')) {
+            off++;      /* An escaped pipe does not end a cell. */
+        } else if(CH(off) == _T('|')) {
+            found_pipe = true;
+            n_cells++;
+        }
+    }
+
+    return (found_pipe  &&  n_cells == col_count);
+}
+
 static int
 md_is_opening_code_fence(MD_CTX* ctx, OFF beg, OFF* p_end)
 {
@@ -7078,8 +7138,9 @@ md_analyze_line(MD_CTX* ctx, OFF beg, OFF* p_end,
         {
             unsigned col_count;
 
-            if(ctx->current_block != NULL  &&  ctx->current_block->n_lines == 1  &&
-                md_is_table_underline(ctx, off, &off, &col_count))
+            if(ctx->current_block != NULL  &&  ctx->current_block->n_lines >= 1  &&
+                md_is_table_underline(ctx, off, &off, &col_count)  &&
+                (ctx->current_block->n_lines == 1  ||  md_can_table_interrupt_paragraph(ctx, col_count)))
             {
                 line->data = col_count;
                 line->type = MD_LINE_TABLEUNDERLINE;
@@ -7271,6 +7332,27 @@ md_process_line(MD_CTX* ctx, const MD_LINE_ANALYSIS** p_pivot_line, MD_LINE_ANAL
     /* MD_LINE_TABLEUNDERLINE changes meaning of the current block. */
     if(line->type == MD_LINE_TABLEUNDERLINE) {
         MD_ASSERT(ctx->current_block != NULL);
+        if(ctx->current_block->n_lines > 1) {
+            /* NitroMarkdown: the table interrupts a paragraph. End the paragraph
+             * before its last line and start the table with that line as head. */
+            MD_LINE_ANALYSIS head;
+            const MD_LINE* lines = (const MD_LINE*) (ctx->current_block + 1);
+            MD_SIZE n_lines = ctx->current_block->n_lines;
+
+            memset(&head, 0, sizeof(MD_LINE_ANALYSIS));
+            head.type = MD_LINE_TEXT;
+            head.beg = lines[n_lines - 1].beg;
+            head.end = lines[n_lines - 1].end;
+
+            ctx->current_block->n_lines--;
+            ctx->n_block_bytes -= sizeof(MD_LINE);
+            ctx->current_block->end = lines[n_lines - 2].end;
+            MD_CHECK(md_end_current_block(ctx));
+            MD_ASSERT(ctx->current_block == NULL);
+
+            MD_CHECK(md_start_new_block(ctx, &head));
+            MD_CHECK(md_add_line_into_current_block(ctx, &head));
+        }
         MD_ASSERT(ctx->current_block->n_lines == 1);
         ctx->current_block->type = MD_BLOCK_TABLE;
         ctx->current_block->data = line->data;

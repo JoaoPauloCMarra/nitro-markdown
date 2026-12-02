@@ -1,6 +1,15 @@
 import { useState, type FC } from 'react'
 import { View, useSafeAreaInsets } from 'nitro-ui-renderer'
-import { BenchScreen, CustomScreen, MathScreen, RenderScreen, StreamScreen, StylesScreen, VirtualizedScreen } from './screens'
+import {
+  BenchScreen,
+  CustomScreen,
+  EdgeScreen,
+  MathScreen,
+  RenderScreen,
+  StreamScreen,
+  StylesScreen,
+  VirtualizedScreen,
+} from './screens'
 import { Button, colors } from './ui'
 
 const TABS = [
@@ -8,6 +17,7 @@ const TABS = [
   { id: 'styles', title: 'Styles', Screen: StylesScreen },
   { id: 'custom', title: 'Custom', Screen: CustomScreen },
   { id: 'math', title: 'Math', Screen: MathScreen },
+  { id: 'edge', title: 'Edge', Screen: EdgeScreen },
   { id: 'stream', title: 'Stream', Screen: StreamScreen },
   { id: 'list', title: 'List', Screen: VirtualizedScreen },
   { id: 'bench', title: 'Bench', Screen: BenchScreen },

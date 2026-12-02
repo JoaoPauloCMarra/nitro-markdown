@@ -1,4 +1,5 @@
 import type { MarkdownNode } from "../../headless";
+import { breakTagsToNewlines } from "../../render/text-runs";
 import { normalizeInlineMathContent } from "../../utils/math-content";
 import { readTextContent } from "../../utils/text-content";
 
@@ -114,7 +115,8 @@ const longestWordChars = (node: MarkdownNode | undefined): number => {
     return Math.max(0, ...(node.children ?? []).map(longestWordChars));
   }
   let longest = 0;
-  for (const word of readTextContent(node).split(/\s+/)) {
+  // A `<br>` breaks the line, so it also ends a word.
+  for (const word of breakTagsToNewlines(readTextContent(node)).split(/\s+/)) {
     longest = Math.max(longest, Math.min(word.length, MAX_WORD_CHARS));
   }
   return longest;

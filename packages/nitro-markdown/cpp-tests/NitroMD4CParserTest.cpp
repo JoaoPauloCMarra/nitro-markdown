@@ -2,6 +2,8 @@
 #include "NitroMD4CParser.hpp"
 #include "MarkdownTypes.hpp"
 #include "MarkdownJson.hpp"
+#include "Entities.hpp"
+#include "MathDelimiters.hpp"
 #include "SourceOffsetMap.hpp"
 #include "StreamBoundary.hpp"
 #include "StreamFilter.hpp"
@@ -169,6 +171,10 @@ public:
         }
     }
 
+    static void assertEqual(int expected, int actual, const std::string& testName) {
+        assertEqual(std::to_string(expected), std::to_string(actual), testName);
+    }
+
     static void assertTrue(bool condition, const std::string& testName) {
         runCount++;
         if (condition) {
@@ -279,6 +285,8 @@ public:
         options.gfm = std::string(json).find("\"gfm\":false") == std::string::npos;
         options.math = std::string(json).find("\"math\":false") == std::string::npos;
         options.html = std::string(json).find("\"html\":true") != std::string::npos;
+        options.latexDelimiters =
+            std::string(json).find("\"latexDelimiters\":true") != std::string::npos;
         return options;
     }
 
@@ -294,6 +302,128 @@ public:
             name += entry.name;
             TestRunner::assertEqual(expected, actual, name);
         }
+    }
+
+    static void testLatexDelimiters() {
+        std::string rewritten = "a \\(x\\) \\[y\\]";
+        const std::string source = rewritten;
+        const auto edits = rewriteLatexDelimiters(rewritten);
+        TestRunner::assertEqual(std::string("a \x01$x$\x01 $$y$$"), rewritten, "LatexDelimiters: rewrite keeps the length");
+        TestRunner::assertEqual(4, static_cast<int>(edits.size()), "LatexDelimiters: four edits");
+
+        const auto restore = [&](std::size_t beg, std::size_t size, bool verbatim) {
+            std::string out;
+            appendWithoutDelimiterEdits(out, rewritten, edits, beg, size, verbatim);
+            return out;
+        };
+        TestRunner::assertEqual(source, restore(0, rewritten.size(), true), "LatexDelimiters: verbatim restore is the source");
+        TestRunner::assertEqual("a (x) [y]", restore(0, rewritten.size(), false), "LatexDelimiters: unparsed delimiters print as escapes");
+        TestRunner::assertEqual("a ", restore(0, 3, false), "LatexDelimiters: a sentinel before parsed math is dropped");
+        TestRunner::assertEqual(" ", restore(6, 2, false), "LatexDelimiters: a sentinel after parsed math is dropped");
+        TestRunner::assertEqual("x", restore(4, 1, true), "LatexDelimiters: text between edits is unchanged");
+        TestRunner::assertEqual("", restore(40, 5, true), "LatexDelimiters: a range past the end is empty");
+
+        MD4CParser parser;
+        ParserOptions options;
+        options.latexDelimiters = true;
+        auto ast = parser.parse("a \\(x\\) b", options);
+        auto math = findFirstNode(ast, NodeType::MathInline);
+        TestRunner::assertNotNull(math.get(), "LatexDelimiters: inline math node");
+        if (math) {
+            TestRunner::assertEqual(3, static_cast<int>(math->beg), "LatexDelimiters: math begins in the opener");
+            TestRunner::assertEqual(6, static_cast<int>(math->end), "LatexDelimiters: math ends in the closer");
+        }
+        TestRunner::assertEqual(9, static_cast<int>(ast->end), "LatexDelimiters: document range is the source length");
+
+        // Unmatched openers and code spans of every length must cost linear time.
+        std::string hostile;
+        for (int i = 0; i < 50000; i++) hostile += i % 2 == 0 ? "\\( " : "\\[ ";
+        for (int length = 1; length <= 300; length++) hostile += std::string(static_cast<size_t>(length), '`') + " x ";
+        const auto started = std::chrono::steady_clock::now();
+        std::string rewrittenHostile = hostile;
+        const auto hostileEdits = rewriteLatexDelimiters(rewrittenHostile);
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - started
+        ).count();
+        TestRunner::assertEqual(0, static_cast<int>(hostileEdits.size()), "LatexDelimiters: unmatched openers are not rewritten");
+        TestRunner::assertEqual(hostile, rewrittenHostile, "LatexDelimiters: unmatched text is unchanged");
+        TestRunner::assertTrue(elapsed < 2000, "LatexDelimiters: hostile input is scanned in bounded time");
+
+        // Matched math in one long run with no space: each opener looks back for `](`.
+        std::string run = "x";
+        for (int i = 0; i < 200000; i++) run += "\\(a\\)";
+        const auto runStarted = std::chrono::steady_clock::now();
+        const auto runEdits = rewriteLatexDelimiters(run);
+        const auto runElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - runStarted
+        ).count();
+        TestRunner::assertEqual(400000, static_cast<int>(runEdits.size()), "LatexDelimiters: every pair in a long run is rewritten");
+        TestRunner::assertTrue(runElapsed < 5000, "LatexDelimiters: a long run with no space is scanned in bounded time");
+    }
+
+    static void testEntityDecoding() {
+        const auto decode = [](const std::string& text) {
+            std::string out;
+            appendDecodedEntity(out, text.data(), text.size());
+            return out;
+        };
+        TestRunner::assertEqual("&", decode("&amp;"), "Entities: named");
+        TestRunner::assertEqual("\xC2\xA9", decode("&#169;"), "Entities: decimal");
+        TestRunner::assertEqual("\xC2\xA9", decode("&#xA9;"), "Entities: hex");
+        TestRunner::assertEqual("\xE2\x82\xAC", decode("&euro;"), "Entities: three bytes");
+        TestRunner::assertEqual("\xF0\x9F\x98\x80", decode("&#X1F600;"), "Entities: four bytes");
+        TestRunner::assertEqual("\xEF\xBF\xBD", decode("&#0;"), "Entities: zero becomes U+FFFD");
+        TestRunner::assertEqual("\xEF\xBF\xBD", decode("&#xDFFF;"), "Entities: a surrogate becomes U+FFFD");
+        TestRunner::assertEqual("\xEF\xBF\xBD", decode("&#99999999999999;"), "Entities: out of range becomes U+FFFD");
+        TestRunner::assertEqual("&nope;", decode("&nope;"), "Entities: unknown name stays");
+        TestRunner::assertEqual("&#;", decode("&#;"), "Entities: no digits stays");
+        TestRunner::assertEqual("&#x;", decode("&#x;"), "Entities: no hex digits stays");
+        TestRunner::assertEqual("&#1a;", decode("&#1a;"), "Entities: a bad digit stays");
+        TestRunner::assertEqual("&;", decode("&;"), "Entities: too short stays");
+        TestRunner::assertEqual("amp;", decode("amp;"), "Entities: no ampersand stays");
+    }
+
+    static void testTableAfterParagraph() {
+        MD4CParser parser;
+        ParserOptions options;
+        const std::string source = "text\n| a | b |\n|---|---|\n| 1 | 2 |";
+        auto ast = parser.parse(source, options);
+        auto paragraph = findFirstNode(ast, NodeType::Paragraph);
+        auto table = findFirstNode(ast, NodeType::Table);
+        TestRunner::assertNotNull(paragraph.get(), "TableAfterParagraph: paragraph");
+        TestRunner::assertNotNull(table.get(), "TableAfterParagraph: table");
+        if (paragraph && table) {
+            TestRunner::assertEqual(4, static_cast<int>(paragraph->end), "TableAfterParagraph: the paragraph ends before the head row");
+            TestRunner::assertEqual(5, static_cast<int>(table->beg), "TableAfterParagraph: the table begins at the head row");
+            TestRunner::assertEqual(static_cast<int>(source.size()), static_cast<int>(table->end), "TableAfterParagraph: the table ends at the last row");
+        }
+
+        // A stream shows the same table, stage by stage.
+        const auto shown = [](const std::string& tail) {
+            const StreamViewText view = streamViewText(tail, ParserOptions{}, StreamViewOptions{});
+            return view.modified ? view.text : tail;
+        };
+        TestRunner::assertEqual("Intro:\n", shown("Intro:\n| a | b"), "TableAfterParagraph stream: a head row that is arriving is held back");
+        TestRunner::assertEqual(
+            "Intro:\n| a | b |\n| --- | --- |",
+            shown("Intro:\n| a | b |\n"),
+            "TableAfterParagraph stream: a finished head row shows as a table"
+        );
+        TestRunner::assertEqual(
+            "Intro:\n| a | b |\n| --- | --- |",
+            shown("Intro:\n| a | b |\n|--"),
+            "TableAfterParagraph stream: an arriving delimiter row is completed"
+        );
+        TestRunner::assertEqual(
+            "Intro:\n| a | b |\n|---|---|\n",
+            shown("Intro:\n| a | b |\n|---|---|\n| 1 | 2"),
+            "TableAfterParagraph stream: an arriving body row is held back"
+        );
+        TestRunner::assertEqual(
+            "Intro:\nmore prose",
+            shown("Intro:\nmore prose"),
+            "TableAfterParagraph stream: prose is unchanged"
+        );
     }
 
     static void testConformanceCorpus() {
@@ -412,6 +542,9 @@ public:
         testHorizontalRule();
         testThematicBreakAfterLinkReferenceDefinition();
         testEntityText();
+        testEntityDecoding();
+        testLatexDelimiters();
+        testTableAfterParagraph();
         testTestOnlyExtensionFlags();
         testCallbackNullUserdataGuards();
         testParserFailureThrows();
@@ -1160,9 +1293,9 @@ private:
             "Stream repair: a list marker with no content waits"
         );
         TestRunner::assertEqual(
-            "intro **bold\\n| a | b |**\\n",
+            "intro **bold**\\n",
             shownText("intro **bold\n| a | b |\n", defaults, repairOn),
-            "Stream repair: a pipe line under a paragraph is text, and bold closes at its end"
+            "Stream repair: a pipe row under a paragraph may start a table, so it waits while bold is open"
         );
         TestRunner::assertTrue(
             !streamViewText("Title\n---", defaults, repairOn).modified &&
@@ -2702,7 +2835,7 @@ private:
                 auto link = para->children[0];
                 TestRunner::assertEqual("link", nodeTypeToString(link->type), "Link node");
                 TestRunner::assertEqual("https://example.com", link->href.value_or(""), "Link href");
-                TestRunner::assertEqual("hi&amp;bye", link->title.value_or(""), "Link title");
+                TestRunner::assertEqual("hi&bye", link->title.value_or(""), "Link title");
             }
         }
 
@@ -4003,8 +4136,7 @@ private:
                     text += child->content.value();
                 }
             }
-            TestRunner::assertTrue(text.find("&amp;") != std::string::npos, "EntityText: named entity retained");
-            TestRunner::assertTrue(text.find("&#x21;") != std::string::npos, "EntityText: numeric entity retained");
+            TestRunner::assertEqual("Tom & Jerry !", text, "EntityText: entities are decoded");
         }
     }
 
@@ -6189,9 +6321,9 @@ private:
             }
         }
         TestRunner::assertEqual(
-            "9657236393481092679",
+            "10387455752740615033",
             std::to_string(hash),
-            "Golden: production-flag JSON, offsets and plain text are byte-identical to the previous release output (updated for the md4c 0.6.0 reference-definition rule fix; plain text updated for inline math, html blocks, image titles and Unicode trim)"
+            "Golden: production-flag JSON, offsets and plain text are byte-identical to the previous release output (updated for the md4c 0.6.0 reference-definition rule fix; plain text updated for inline math, html blocks, image titles and Unicode trim; updated for decoded entities, tables that interrupt a paragraph and autolink end punctuation)"
         );
     }
 

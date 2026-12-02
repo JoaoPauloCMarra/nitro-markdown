@@ -1,4 +1,6 @@
 #include "NitroMD4CParser.hpp"
+#include "Entities.hpp"
+#include "MathDelimiters.hpp"
 #include "SourceOffsetMap.hpp"
 #include "flatten.hpp"
 #include "../nitromd/nitromd.h"
@@ -88,6 +90,9 @@ public:
     const char* inputText = nullptr;
     size_t inputTextSize = 0;
     SourceOffsetMap offsets;
+    // Set when `\( … \)` and `\[ … \]` were rewritten to `$` math before the parse.
+    const std::string* rewrittenInput = nullptr;
+    std::vector<DelimiterEdit> delimiterEdits;
     OFF currentTextBeg = 0;
     OFF lastTextEnd = 0;
     size_t lastTextByteEnd = 0;
@@ -100,6 +105,16 @@ public:
     std::exception_ptr callbackException;
     char parserLog[128] = {0};
     size_t nodeCount = 0;
+    // Cells hold no blocks, so they do not nest.
+    bool inTableCell = false;
+
+    static void unescapePipes(std::string& text) {
+        size_t at = 0;
+        while ((at = text.find("\\|", at)) != std::string::npos) {
+            text.erase(at, 1);
+            at += 1;
+        }
+    }
 
     std::shared_ptr<MarkdownNode> makeNode(NodeType type) {
         if (nodeCount >= kMaxAstNodes) {
@@ -144,6 +159,19 @@ public:
         inputTextSize = size;
         nextBreakSearchByteOffset = 0;
         offsets.reset(text, size, trackOffsets);
+    }
+
+    /** Appends text that the parser engine read from the input, without the `\(` rewrite. */
+    void appendInputText(std::string& out, const char* text, size_t size, bool verbatim) const {
+        const bool fromInput =
+            rewrittenInput != nullptr && text >= inputText && text + size <= inputText + inputTextSize;
+        if (!fromInput) {
+            out.append(text, size);
+            return;
+        }
+        appendWithoutDelimiterEdits(
+            out, *rewrittenInput, delimiterEdits, static_cast<size_t>(text - inputText), size, verbatim
+        );
     }
 
     void noteEnterOffset(MD_OFFSET byteOffset) {
@@ -327,12 +355,14 @@ public:
                 end = static_cast<size_t>(attr->size);
             }
 
-            // Append content for all recognised text types
-            if (attr->substr_types[i] == MD_TEXT_NORMAL ||
-                attr->substr_types[i] == MD_TEXT_ENTITY ||
+            if (attr->substr_types[i] == MD_TEXT_ENTITY) {
+                if (end > start) {
+                    appendDecodedEntity(result, attr->text + start, end - start);
+                }
+            } else if (attr->substr_types[i] == MD_TEXT_NORMAL ||
                 attr->substr_types[i] == MD_TEXT_NULLCHAR) {
                 if (end > start) {
-                    result.append(attr->text + start, end - start);
+                    appendInputText(result, attr->text + start, end - start, false);
                 }
             }
         }
@@ -453,6 +483,7 @@ public:
 
             case MD_BLOCK_TH:
             case MD_BLOCK_TD: {
+                impl->inTableCell = true;
                 impl->pushNode(
                     impl->makeTableCell(
                         static_cast<MD_BLOCK_TD_DETAIL*>(detail),
@@ -487,6 +518,7 @@ public:
                 impl->root->end = containedEnd(*impl->root, off);
                 break;
             default:
+                if (type == MD_BLOCK_TH || type == MD_BLOCK_TD) impl->inTableCell = false;
                 if (isMappedBlock(type)) impl->popNode(off);
                 break;
         }
@@ -599,6 +631,8 @@ public:
 
         switch (type) {
             case MD_SPAN_CODE:
+                // GFM: `\|` in a table cell is a pipe, also inside a code span.
+                if (impl->inTableCell) unescapePipes(impl->currentText);
                 currentNode->content = impl->currentText;
                 impl->currentText.clear();
                 break;
@@ -648,26 +682,37 @@ public:
                 {
                     const auto [beg, end] = impl->sourceRange(text, size);
 
+                    std::string html;
+                    impl->appendInputText(html, text, size, true);
+
                     if (impl->nodeStack.top()->type == NodeType::HtmlBlock) {
                         auto htmlBlock = impl->nodeStack.top();
                         if (htmlBlock->content.has_value()) {
-                            htmlBlock->content->append(text, size);
+                            htmlBlock->content->append(html);
                         } else {
-                            htmlBlock->content = std::string(text, size);
+                            htmlBlock->content = std::move(html);
                         }
                         htmlBlock->end = end;
                         break;
                     }
 
                     auto node = impl->makeNode(NodeType::HtmlInline);
-                    node->content = std::string(text, size);
+                    node->content = std::move(html);
                     node->beg = beg;
                     node->end = end;
                     impl->nodeStack.top()->addChild(std::move(node));
                 }
                 break;
 
-            case MD_TEXT_ENTITY:
+            case MD_TEXT_ENTITY: {
+                const OFF beg = impl->sourceRange(text, size).first;
+                if (impl->currentText.empty()) {
+                    impl->currentTextBeg = beg;
+                }
+                appendDecodedEntity(impl->currentText, text, size);
+                break;
+            }
+
             case MD_TEXT_NORMAL:
             case MD_TEXT_CODE:
             case MD_TEXT_LATEXMATH:
@@ -676,7 +721,8 @@ public:
                 if (impl->currentText.empty()) {
                     impl->currentTextBeg = beg;
                 }
-                impl->currentText.append(text, size);
+                // Code and TeX keep the source; other text prints the escape.
+                impl->appendInputText(impl->currentText, text, size, type != MD_TEXT_NORMAL);
                 break;
             }
         }
@@ -698,7 +744,7 @@ std::shared_ptr<MarkdownNode> MD4CParser::parse(const std::string& markdown, con
 }
 
 std::shared_ptr<MarkdownNode> MD4CParser::parseWithFlags(
-    const std::string& markdown,
+    const std::string& input,
     const ParserOptions& options,
     unsigned int extraFlags,
     bool forceCallbackFailure
@@ -708,13 +754,23 @@ std::shared_ptr<MarkdownNode> MD4CParser::parseWithFlags(
     size_t maxInputBytes = options.maxInputLength > 0
         ? std::min(options.maxInputLength, kMaxInputBytes)
         : kMaxInputBytes;
-    if (markdown.size() > maxInputBytes) {
+    if (input.size() > maxInputBytes) {
         throw std::runtime_error(
-            "Markdown input size " + std::to_string(markdown.size()) +
+            "Markdown input size " + std::to_string(input.size()) +
             " bytes exceeds the maximum of " + std::to_string(maxInputBytes) +
             " bytes"
         );
     }
+    std::string rewritten;
+    const bool mayHoldLatexDelimiters =
+        options.math && options.latexDelimiters &&
+        (input.find("\\(") != std::string::npos || input.find("\\[") != std::string::npos);
+    if (mayHoldLatexDelimiters) {
+        rewritten = input;
+        impl.delimiterEdits = rewriteLatexDelimiters(rewritten);
+        if (!impl.delimiterEdits.empty()) impl.rewrittenInput = &rewritten;
+    }
+    const std::string& markdown = impl.rewrittenInput != nullptr ? rewritten : input;
     const size_t inputSize = markdown.size();
     impl.setInput(markdown.c_str(), inputSize, options.sourceOffsets);
     impl.forceCallbackFailure = forceCallbackFailure;
@@ -736,6 +792,9 @@ std::shared_ptr<MarkdownNode> MD4CParser::parseWithFlags(
     
     if (options.math) {
         flags |= MD_FLAG_LATEXMATHSPANS;
+    }
+    if (impl.rewrittenInput != nullptr) {
+        flags |= MD_FLAG_NITROMD_MATHSENTINEL;
     }
     flags |= extraFlags;
     

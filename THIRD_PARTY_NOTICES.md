@@ -5,8 +5,10 @@
 ## md4c
 
 `cpp/nitromd/nitromd.c` and `cpp/nitromd/nitromd.h` are a fork of
-[md4c](https://github.com/mity/md4c) by Martin Mitáš. The MIT licence text is
-in the header of both files. See `cpp/nitromd/UPSTREAM.md`.
+[md4c](https://github.com/mity/md4c) by Martin Mitáš, and
+`cpp/nitromd/nitromd_entity.c` and `cpp/nitromd/nitromd_entity.h` are its HTML
+entity table. The MIT licence text is in the header of each file. See
+`cpp/nitromd/UPSTREAM.md`.
 
 ## enriched-markdown
 

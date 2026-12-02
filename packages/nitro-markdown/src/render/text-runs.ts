@@ -8,6 +8,7 @@ import type {
   NodeStyleOverrides,
 } from "../theme";
 import { normalizeInlineMathContent } from "../utils/math-content";
+import { isHtmlComment } from "./block-model";
 import { readTextContent } from "../utils/text-content";
 
 /** Fully resolved text attributes; every run carries all of them. */
@@ -84,6 +85,43 @@ export const INLINE_TYPES: ReadonlySet<MarkdownNode["type"]> = new Set([
 
 export const isInlineNode = (node: MarkdownNode): boolean => INLINE_TYPES.has(node.type);
 
+const BREAK_TAG = /^<br\s*\/?>$/i;
+const BREAK_TAGS = /<br\s*\/?>/gi;
+
+/**
+ * Models write `<br>` for a line break inside a table cell. Markdown renderers that
+ * read HTML break the line there, so the text view does too, also when the parser
+ * does not read HTML and the tag arrives as text.
+ */
+export const breakTagsToNewlines = (text: string): string =>
+  text.includes("<") ? text.replace(BREAK_TAGS, "\n") : text;
+
+// Hebrew, Arabic and their presentation forms.
+const isRtlCode = (code: number): boolean =>
+  (code >= 0x0590 && code <= 0x08ff) || (code >= 0xfb1d && code <= 0xfdff) || (code >= 0xfe70 && code <= 0xfeff);
+
+// Letters of left-to-right scripts. Digits, punctuation, symbols and emoji have no direction.
+const isLtrCode = (code: number): boolean =>
+  (code >= 0x41 && code <= 0x5a) ||
+  (code >= 0x61 && code <= 0x7a) ||
+  (code >= 0xc0 && code < 0x0590) ||
+  (code >= 0x0900 && code < 0x2000) ||
+  (code >= 0x2c00 && code < 0xd800) ||
+  (code >= 0xf900 && code < 0xfb1d);
+
+const DIRECTION_SCAN_CHARS = 256;
+
+/** True when the first letter of the text belongs to a right-to-left script. */
+export const isRtlText = (text: string): boolean => {
+  const end = Math.min(text.length, DIRECTION_SCAN_CHARS);
+  for (let index = 0; index < end; index += 1) {
+    const code = text.charCodeAt(index);
+    if (isRtlCode(code)) return true;
+    if (isLtrCode(code)) return false;
+  }
+  return false;
+};
+
 type FlattenContext = {
   theme: MarkdownTheme;
   styles: NodeStyleOverrides | undefined;
@@ -146,6 +184,12 @@ const pushMath = (
   ctx.runs.push({ ...attributes, text: tex, link, math: "inline" });
 };
 
+/** Code is one theme step smaller than body text, and keeps that ratio in larger text such as a heading. */
+const inlineCodeFontSize = (theme: MarkdownTheme, fontSize: number): number => {
+  const { s, m } = theme.fontSizes;
+  return fontSize > m && m > 0 ? (fontSize * s) / m : Math.min(fontSize, s);
+};
+
 const inlineCodeAttributes = (
   ctx: FlattenContext,
   attributes: TextAttributes,
@@ -153,7 +197,7 @@ const inlineCodeAttributes = (
   ...attributes,
   monospace: true,
   fontFamily: ctx.theme.fontFamilies.mono ?? "",
-  fontSize: Math.min(attributes.fontSize, ctx.theme.fontSizes.s),
+  fontSize: inlineCodeFontSize(ctx.theme, attributes.fontSize),
   color: toColor(ctx.theme.colors.code, attributes.color),
   background: toColor(ctx.theme.colors.codeBackground, NO_BACKGROUND),
 });
@@ -176,7 +220,11 @@ const visit = (
   const { styles, theme } = ctx;
   switch (node.type) {
     case "text":
-      pushText(ctx, node.content ?? "", applyTextStyle(attributes, styles?.text), link);
+      pushText(ctx, breakTagsToNewlines(node.content ?? ""), applyTextStyle(attributes, styles?.text), link);
+      return;
+    case "image":
+      // An image inside a link, a heading or a table cell: its alt text stands for it.
+      pushText(ctx, node.alt || node.title || "", attributes, link);
       return;
     case "soft_break":
       pushText(ctx, " ", attributes, link);
@@ -225,6 +273,11 @@ const visit = (
       );
       return;
     case "html_inline":
+      if (isHtmlComment(node.content ?? "")) return;
+      if (BREAK_TAG.test(node.content ?? "")) {
+        pushText(ctx, "\n", applyTextStyle(attributes, styles?.text), link);
+        return;
+      }
       pushText(
         ctx,
         node.content ?? "",
@@ -264,7 +317,25 @@ export const flattenInline = (
   for (let index = start; index < end; index += 1) {
     visit(ctx, nodes[index]!, attributes, -1);
   }
+  // A block between this text and its neighbors (an image) takes the place of the spaces around it.
+  if (start > 0) trimEdgeRun(ctx, "start");
+  if (end < nodes.length) trimEdgeRun(ctx, "end");
   return { runs: ctx.runs, links: ctx.links, text: ctx.text };
+};
+
+const trimEdgeRun = (ctx: FlattenContext, edge: "start" | "end"): void => {
+  // A run of only spaces goes away, and the trim goes on in the next run.
+  for (;;) {
+    const index = edge === "start" ? 0 : ctx.runs.length - 1;
+    const run = ctx.runs[index];
+    if (!run || run.math !== "none") return;
+    const before = run.text.length;
+    run.text = edge === "start" ? run.text.trimStart() : run.text.trimEnd();
+    const removed = before - run.text.length;
+    ctx.text = edge === "start" ? ctx.text.slice(removed) : ctx.text.slice(0, ctx.text.length - removed);
+    if (run.text.length > 0) return;
+    ctx.runs.splice(index, 1);
+  }
 };
 
 /** One run of plain text, for code blocks and other text the parser does not style. */

@@ -22,12 +22,13 @@ namespace margelo::nitro::Markdown {
     std::optional<bool> gfm     SWIFT_PRIVATE;
     std::optional<bool> math     SWIFT_PRIVATE;
     std::optional<bool> html     SWIFT_PRIVATE;
+    std::optional<bool> latexDelimiters     SWIFT_PRIVATE;
     std::optional<bool> sourceOffsets     SWIFT_PRIVATE;
     std::optional<double> maxInputLength     SWIFT_PRIVATE;
     std::optional<bool> freezeAst     SWIFT_PRIVATE;
 
   public:
-    explicit ParserOptions(std::optional<bool> gfm, std::optional<bool> math, std::optional<bool> html, std::optional<bool> sourceOffsets, std::optional<double> maxInputLength, std::optional<bool> freezeAst): gfm(std::move(gfm)), math(std::move(math)), html(std::move(html)), sourceOffsets(std::move(sourceOffsets)), maxInputLength(std::move(maxInputLength)), freezeAst(std::move(freezeAst)) {}
+    explicit ParserOptions(std::optional<bool> gfm, std::optional<bool> math, std::optional<bool> html, std::optional<bool> latexDelimiters, std::optional<bool> sourceOffsets, std::optional<double> maxInputLength, std::optional<bool> freezeAst): gfm(std::move(gfm)), math(std::move(math)), html(std::move(html)), latexDelimiters(std::move(latexDelimiters)), sourceOffsets(std::move(sourceOffsets)), maxInputLength(std::move(maxInputLength)), freezeAst(std::move(freezeAst)) {}
 
   public:
     friend bool operator==(const ParserOptions& lhs, const ParserOptions& rhs) = default;

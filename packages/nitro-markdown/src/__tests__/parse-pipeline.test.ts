@@ -441,11 +441,12 @@ describe("parse pipeline utilities", () => {
         gfm: true,
         math: false,
         html: true,
+        latexDelimiters: true,
         sourceOffsets: false,
         maxInputLength: 42,
         freezeAst: true,
       }),
-    ).toBe("gfm:1|math:0|html:1|sourceOffsets:0|maxInputLength:42|freezeAst:1");
+    ).toBe("gfm:1|math:0|html:1|latexDelimiters:1|sourceOffsets:0|maxInputLength:42|freezeAst:1");
     expect(getParserOptionsKey({ freezeAst: false })).toContain("freezeAst:0");
   });
 
@@ -454,6 +455,7 @@ describe("parse pipeline utilities", () => {
       "freezeAst",
       "gfm",
       "html",
+      "latexDelimiters",
       "math",
       "maxInputLength",
       "sourceOffsets",

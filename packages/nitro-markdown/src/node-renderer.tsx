@@ -8,6 +8,14 @@ import {
   type NodeRendererProps,
 } from "./MarkdownContext";
 import {
+  isHtmlComment,
+  isLooseItem,
+  isMediaNode,
+  isMediaSeparator,
+  orderedMarkerWidth,
+  readAlert,
+} from "./render/block-model";
+import {
   applyTextStyle,
   baseTextAttributes,
   displayMathBlock,
@@ -125,6 +133,23 @@ const renderChildren = (
   };
   for (let index = 0; index < children.length; index += 1) {
     const child = children[index]!;
+    if (isMediaNode(child)) {
+      // Images next to each other, such as badges, share one row.
+      let end = index + 1;
+      for (let next = end; next < children.length; next += 1) {
+        if (isMediaNode(children[next]!)) end = next + 1;
+        else if (!isMediaSeparator(children[next]!)) break;
+      }
+      if (end > index + 1 || child.type !== "image") {
+        flush(index);
+        elements.push(
+          <MediaRow key={`media-${index}`} nodes={children} start={index} end={end} depth={options.depth} inListItem={options.inListItem} />,
+        );
+        index = end - 1;
+        groupStart = end;
+        continue;
+      }
+    }
     if (isInlineNode(child)) continue;
     flush(index);
     groupStart = index + 1;
@@ -135,6 +160,62 @@ const renderChildren = (
   flush(children.length);
   return elements;
 };
+
+/**
+ * For a list inside a list item: how deep the outer list is (-1 outside a list) and the
+ * width of the marker column of its items. Past `MAX_LIST_INDENT_LEVELS` a nested list
+ * starts under the marker of its item instead of after it, so the text of a deep list
+ * keeps its width. Two contexts of numbers: an equal value re-renders no item.
+ */
+const ListLevelContext = createContext(-1);
+const ListMarkerColumnContext = createContext(0);
+
+export const MAX_LIST_INDENT_LEVELS = 5;
+const BULLET_COLUMN = 22;
+const CHECKBOX_COLUMN = 18;
+
+/** Where an image is: in a row of images, and in which link. */
+type MediaPlacement = { linkHref?: string };
+
+const MediaContext = createContext<MediaPlacement | null>(null);
+
+type MediaRowProps = { nodes: readonly MarkdownNode[]; start: number; end: number; depth: number; inListItem: boolean };
+
+/** A wrapping row of images. An image inside a link opens the link on a tap. */
+const MediaRowComponent: FC<MediaRowProps> = ({ nodes, start, end, depth, inListItem }) => {
+  const { theme } = useMarkdownContext();
+  const images: ReactNode[] = [];
+  for (let index = start; index < end; index += 1) {
+    const node = nodes[index]!;
+    if (!isMediaNode(node)) continue;
+    // A link with no destination has nothing to open: its image is a plain image.
+    const linkHref = node.type === "link" && node.href ? node.href : undefined;
+    const placement: MediaPlacement = linkHref === undefined ? {} : { linkHref };
+    (node.type === "image" ? [node] : (node.children ?? [])).forEach((image, imageIndex) => {
+      if (image.type !== "image") return;
+      images.push(
+        <MediaContext.Provider key={`${index}-${imageIndex}`} value={placement}>
+          <NodeRenderer node={image} depth={depth + 1} inListItem={inListItem} />
+        </MediaContext.Provider>,
+      );
+    });
+  }
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: theme.spacing.s,
+        marginVertical: theme.spacing.m,
+      }}
+    >
+      {images}
+    </View>
+  );
+};
+
+const MediaRow = memo(MediaRowComponent);
 
 const customRendererProps = (node: MarkdownNode) => ({
   ...(node.type === "heading" && { level: (node.level ?? 1) as 1 | 2 | 3 | 4 | 5 | 6 }),
@@ -167,6 +248,10 @@ const listMarker = (ordered: boolean, start: number, index: number, depth: numbe
 const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem }) => {
   const { renderers, theme, styles } = useMarkdownContext();
   const attributes = useTextAttributes();
+  const media = useContext(MediaContext);
+  const outerListLevel = useContext(ListLevelContext);
+  const outerMarkerColumn = useContext(ListMarkerColumnContext);
+  const alert = useMemo(() => (node.type === "blockquote" ? readAlert(node) : null), [node]);
   const bodyLineHeight = lineHeightFor(attributes, styles?.paragraph ?? styles?.text);
   const children = (options?: Partial<ChildOptions>) =>
     renderChildren(node.children, {
@@ -240,14 +325,26 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
     }
 
     case "blockquote": {
+      // An alert keeps the body text color; its accent marks it.
       const quoteAttributes = applyTextStyle(
-        { ...attributes, color: toColor(theme.colors.textMuted ?? theme.colors.text, attributes.color) },
+        alert
+          ? attributes
+          : { ...attributes, color: toColor(theme.colors.textMuted ?? theme.colors.text, attributes.color) },
         styles?.blockquote,
       );
+      const quoteChildren = { attributes: quoteAttributes, spaced: false };
       return (
-        <Blockquote {...(styles?.blockquote ? { nodeStyle: styles.blockquote } : {})}>
+        <Blockquote
+          {...(styles?.blockquote ? { nodeStyle: styles.blockquote } : {})}
+          {...(alert ? { alert: alert.kind, attributes: quoteAttributes } : {})}
+        >
           <TextAttributesContext.Provider value={quoteAttributes}>
-            {children({ attributes: quoteAttributes, spaced: false })}
+            {/* A list in the quote counts its own levels: it must stay inside the quote. */}
+            <ListLevelContext.Provider value={-1}>
+              {alert
+                ? renderChildren(alert.children, { depth, inListItem, lineHeight: bodyLineHeight, ...quoteChildren })
+                : children(quoteChildren)}
+            </ListLevelContext.Provider>
           </TextAttributesContext.Provider>
         </Blockquote>
       );
@@ -280,6 +377,7 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
     }
 
     case "html_block": {
+      if (isHtmlComment(node.content ?? "")) return null;
       const htmlAttributes = applyTextStyle(
         {
           ...attributes,
@@ -308,6 +406,8 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
           url={node.href ?? ""}
           attributes={attributes}
           {...(node.alt ? { alt: node.alt } : {})}
+          {...(media ? { inRow: true } : {})}
+          {...(media?.linkHref === undefined ? {} : { linkHref: media.linkHref })}
           {...(styles?.image ? { nodeStyle: styles.image } : {})}
         />
       );
@@ -316,28 +416,43 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       const ordered = node.ordered ?? false;
       const start = node.start ?? 1;
       const nested = inListItem;
+      const markerWidth = ordered
+        ? orderedMarkerWidth(start, node.children?.length ?? 0, attributes.fontSize)
+        : undefined;
+      const level = outerListLevel + 1;
+      const nestedMargin = level > MAX_LIST_INDENT_LEVELS ? -outerMarkerColumn : theme.spacing.s;
+      const hasTasks = node.children?.some((item) => item.type === "task_list_item") ?? false;
+      // The widest marker column of the items: a deeper list may start under it.
+      const markerColumn =
+        Math.max(markerWidth ?? BULLET_COLUMN, hasTasks ? CHECKBOX_COLUMN : 0) + theme.spacing.s;
       return (
         <View
           layout={blockLayout(
-            nested ? { marginLeft: theme.spacing.s } : { marginBottom: theme.spacing.m },
+            nested ? { marginLeft: nestedMargin } : { marginBottom: theme.spacing.m },
             styles?.list,
           )}
           style={blockStyle(undefined, styles?.list)}
         >
-          {(node.children ?? []).map((item, index) =>
-            item.type === "task_list_item" ? (
-              <NodeRenderer key={index} node={item} depth={depth + 1} inListItem />
-            ) : (
-              <ListItem
-                key={index}
-                marker={listMarker(ordered, start, index, depth)}
-                attributes={attributes}
-                {...(styles?.list_item ? { nodeStyle: styles.list_item } : {})}
-              >
-                <NodeRenderer node={item} depth={depth + 1} inListItem />
-              </ListItem>
-            ),
-          )}
+          <ListLevelContext.Provider value={level}>
+            <ListMarkerColumnContext.Provider value={markerColumn}>
+            {(node.children ?? []).map((item, index) =>
+              item.type === "task_list_item" ? (
+                <NodeRenderer key={index} node={item} depth={depth + 1} inListItem />
+              ) : (
+                <ListItem
+                  key={index}
+                  marker={listMarker(ordered, start, index, depth)}
+                  {...(markerWidth === undefined ? {} : { markerWidth })}
+                  loose={isLooseItem(item)}
+                  attributes={attributes}
+                  {...(styles?.list_item ? { nodeStyle: styles.list_item } : {})}
+                >
+                  <NodeRenderer node={item} depth={depth + 1} inListItem />
+                </ListItem>
+              ),
+            )}
+            </ListMarkerColumnContext.Provider>
+          </ListLevelContext.Provider>
         </View>
       );
     }
@@ -349,6 +464,7 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       return (
         <TaskListItem
           checked={node.checked ?? false}
+          loose={isLooseItem(node)}
           attributes={attributes}
           {...(styles?.task_list_item ? { nodeStyle: styles.task_list_item } : {})}
         >

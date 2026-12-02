@@ -26,6 +26,9 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - Math typesetting with `options.math`: inline `$…$` and display `$$…$$` formulas draw with [RaTeX](https://github.com/erweixin/RaTeX) `0.1.16` and the KaTeX fonts, in headings, paragraphs, lists, links and table cells. A formula follows the text color and size (`styles.math_inline`, `styles.math_block`), sits on the text baseline, and scales down when it is wider than its line. TeX that does not parse shows as its source. RaTeX adds about 3.2 MB of native code per Android ABI and 0.5 MB of fonts.
 - `MarkdownTextRun.math` (`"none"`, `"inline"`, `"display"`) and `displayMathBlock` for custom renderers that draw formulas.
 - Style types `MarkdownNodeStyle`, `MarkdownTextStyle`, `MarkdownLayoutStyle` and `MarkdownFontWeight`.
+- `options.latexDelimiters`: with `math`, `\( … \)` is inline math and `\[ … \]` is display math, as OpenAI models write them. It is off by default. Code keeps its backslashes, source offsets stay valid, and delimiters that do not close stay text.
+- GitHub alerts: a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` gets a title and an accent color. `theme.colors.alerts` sets the colors.
+- An image inside a link (a badge) is a tappable image. Images next to each other share a row that wraps.
 
 ### Changed
 
@@ -38,6 +41,15 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - A formula larger than 2048 points on iOS or 16384 pixels on Android, and TeX that does not parse, show as source text. Source longer than 2000 characters is cut.
 - Table column widths count a formula as one word of about its drawn symbols.
 - Android: a formula wider than its line fits again after the width changes (rotation).
+- The parser decodes entities (`&amp;`, `&#169;`, `&#x1F600;`) in text, link URLs, titles and image alt text. Before, they came through as written. Code is not decoded, and an unknown name stays as written.
+- A table can start on the line after a paragraph, with no blank line between them, when that line has as many cells as the delimiter row. A stream shows such a table row by row, like any other table.
+- A bare URL ends before a dot that ends the sentence, keeps balanced parentheses in its path (`…/Markdown_(disambiguation)`), and may have `:` or a quote after it.
+- `\|` inside inline code in a table cell is a pipe, as in GFM.
+- `<br>` is a line break in the text view, with or without `options.html`. With `options.html`, an HTML comment renders nothing.
+- An image draws at its own size and shrinks to the width of its parent. Before, every image filled the width, so a small image was blurred. Inside a heading or a table cell an image shows as its alt text. Text next to an image in the same paragraph has no stray space.
+- A block of text that starts with a Hebrew or Arabic letter starts at the right edge on iOS and Android. `textAlign: "left"` and `"right"` now mean the edges of the view on Android for right-to-left text too.
+- Lists: the paragraphs of a loose item have space between them, the numbers of an ordered list end at one edge in a column sized to the widest number, and nesting stops indenting after six levels. Before, the text of a list 10 levels deep had no width left and did not show.
+- Inline code in a heading scales with the heading. Before, it kept the body code size.
 - Code blocks wrap long lines. The user can select and copy their text.
 - Text follows the OS text size setting (Dynamic Type on iOS, font scale on Android), with the line height. A change of the setting while the app runs applies to text that is set after it.
 - `MarkdownTextView` and `TextBlockView` take `selectable`.
