@@ -348,13 +348,20 @@ async function main() {
   const perfFlags = runPerf
     ? "-DCMAKE_BUILD_TYPE=Release -DNITRO_MARKDOWN_PERF_ASSERTS=ON"
     : "";
+  // The plain run has tests at the 10 MiB input cap. Without optimization they
+  // take most of the run. `-O1` keeps asserts on; the sanitizer, coverage and
+  // perf runs set their own flags.
+  const optimizeFlags =
+    !instrumentation && !runPerf && !isWindows
+      ? '-DCMAKE_C_FLAGS="-O1" -DCMAKE_CXX_FLAGS="-O1"'
+      : "";
   const nitroCoreInclude = path.join(
     path.dirname(require.resolve("nitro-core/package.json", { paths: [packageRoot] })),
     "native",
     "cpp",
     "include",
   );
-  const cmakeConfigCommand = `cmake ${cmakeGenerator} ${instrumentationFlags} ${perfFlags} -DNITRO_CORE_INCLUDE=${shellQuote(nitroCoreInclude)} "${testsDir}"`.trim();
+  const cmakeConfigCommand = `cmake ${cmakeGenerator} ${instrumentationFlags} ${perfFlags} ${optimizeFlags} -DNITRO_CORE_INCLUDE=${shellQuote(nitroCoreInclude)} "${testsDir}"`.trim();
 
   if (!(await execCommand(cmakeConfigCommand, { cwd: buildDir }))) {
     log("CMake configuration failed", "red");

@@ -150,9 +150,11 @@ describe("speed and reliability", () => {
     }
   });
 
-  test("the C++ tests compile on every core", () => {
+  test("the C++ tests compile on every core, and the plain run is optimized", () => {
     const script = readText("../packages/nitro-markdown/scripts/test-cpp.cjs");
     expect(script.includes("--parallel ${buildJobs}")).toBe(true);
+    // Unoptimized, the tests at the 10 MiB cap took 75 of the 109 seconds of the gate.
+    expect(script.includes('-DCMAKE_CXX_FLAGS="-O1"')).toBe(true);
   });
 });
 
