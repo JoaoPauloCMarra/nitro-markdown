@@ -68,3 +68,15 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+## RaTeX and the KaTeX fonts
+
+Math formulas are typeset by [RaTeX](https://github.com/erweixin/RaTeX)
+(Copyright (c) erweixin, MIT licence). This package does not contain RaTeX. The
+app build downloads it: the Swift package `https://github.com/erweixin/RaTeX`
+on iOS and the Maven artifact `io.github.erweixin:ratex-android` on Android.
+
+RaTeX ships the [KaTeX](https://github.com/KaTeX/KaTeX) fonts, which are under
+the SIL Open Font License 1.1. An app that uses this package includes these
+fonts, so list RaTeX (MIT) and the KaTeX fonts (OFL 1.1) in the notices of the
+app.

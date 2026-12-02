@@ -123,22 +123,67 @@ export function CustomScreen() {
 const STREAM_CHUNKS = COMPLEX_MARKDOWN.split(/(?<=\n)/)
 
 export function StreamScreen() {
+  return <StreamPanel chunks={STREAM_CHUNKS} />
+}
+
+const MATH_DOC = `# Energy $E = mc^2$
+
+The area is $\\pi r^2$ and the roots are $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$, in a paragraph long enough to wrap, so the line with the tall fraction grows and the others keep their height.
+
+TeX that does not parse stays as source: $\\frac{a}{$ end.
+
+$$\\begin{aligned} (a+b)^2 &= a^2 + 2ab + b^2 \\\\ &= a^2 + b^2 + 2ab \\end{aligned}$$
+
+Wider than the screen, scaled to fit:
+
+$$\\sum_{k=1}^{n} k^2 = 1^2 + 2^2 + 3^2 + 4^2 + 5^2 + 6^2 + 7^2 + 8^2 + \\cdots + n^2 = \\frac{n(n+1)(2n+1)}{6}$$
+
+- A list item with $\\sqrt{2}$
+- A [link with $a^2$](https://nitro-ui.com)
+
+| Name | Formula |
+| :-- | :-- |
+| Circle | $\\pi r^2$ |
+| Euler | $e^{i\\pi} + 1 = 0$ |
+`
+
+// Small chunks cut formulas in half, as a model stream does.
+const MATH_CHUNKS = MATH_DOC.match(/[\s\S]{1,7}/g) ?? []
+
+export function MathScreen() {
+  const [streamed, setStreamed] = useState(false)
+  if (streamed) return <StreamPanel chunks={MATH_CHUNKS} />
+  return (
+    <Screen
+      header={
+        <View layout={{ flexDirection: 'row', gap: 8, padding: 16, alignItems: 'center' }}>
+          <Button title="Stream it" onPress={() => setStreamed(true)} />
+          <Status>math static</Status>
+        </View>
+      }
+    >
+      <Markdown options={PARSER_OPTIONS}>{MATH_DOC}</Markdown>
+    </Screen>
+  )
+}
+
+function StreamPanel({ chunks }: { chunks: readonly string[] }) {
   const session = useMarkdownSession()
   const [state, setState] = useState<{ index: number; running: boolean }>({ index: 0, running: false })
 
   useEffect(() => {
     if (!state.running) return
-    if (state.index >= STREAM_CHUNKS.length) {
+    if (state.index >= chunks.length) {
       setState((current) => ({ ...current, running: false }))
       session.setIsStreaming(false)
       return
     }
     const timer = setTimeout(() => {
-      session.getSession().append(STREAM_CHUNKS[state.index]!)
+      session.getSession().append(chunks[state.index]!)
       setState((current) => ({ ...current, index: current.index + 1 }))
     }, 16)
     return () => clearTimeout(timer)
-  }, [state, session])
+  }, [state, session, chunks])
 
   const start = useCallback(() => {
     session.clear()
@@ -146,13 +191,13 @@ export function StreamScreen() {
     setState({ index: 0, running: true })
   }, [session])
 
-  const done = state.index >= STREAM_CHUNKS.length && !state.running
+  const done = state.index >= chunks.length && !state.running
   return (
     <Screen
       header={
         <View layout={{ flexDirection: 'row', gap: 8, padding: 16, alignItems: 'center' }}>
           <Button title={state.running ? 'Streaming…' : 'Start stream'} onPress={start} />
-          <Status>{`stream ${done ? 'done' : state.running ? 'running' : 'idle'} chunks=${state.index}/${STREAM_CHUNKS.length}`}</Status>
+          <Status>{`stream ${done ? 'done' : state.running ? 'running' : 'idle'} chunks=${state.index}/${chunks.length}`}</Status>
         </View>
       }
     >

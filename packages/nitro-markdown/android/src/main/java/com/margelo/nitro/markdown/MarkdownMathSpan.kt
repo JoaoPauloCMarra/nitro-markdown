@@ -1,0 +1,76 @@
+package com.margelo.nitro.markdown
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.text.style.ReplacementSpan
+import android.util.LruCache
+import com.margelo.nitro.renderer.AndroidHost
+import io.ratex.DisplayList
+import io.ratex.RaTeXEngine
+import io.ratex.RaTeXFontLoader
+import io.ratex.RaTeXRenderer
+import kotlin.math.ceil
+import kotlin.math.min
+
+/** The width a line of formulas can take, set by the measure callback before layout. */
+internal class MathLineWidth {
+  var available = Int.MAX_VALUE
+  /** Natural width of the widest formula in the text, or 0 with no formula. */
+  var widestFormula = 0f
+}
+
+/** One formula drawn in a line of text. Only this file talks to RaTeX. */
+internal class MarkdownMathSpan private constructor(
+  private val renderer: RaTeXRenderer,
+  private val line: MathLineWidth,
+) : ReplacementSpan() {
+  val naturalWidth: Float get() = renderer.widthPx
+
+  // A formula wider than the line scales down to fit it; it never scales up.
+  private fun scale(): Float {
+    val width = renderer.widthPx
+    return if (line.available > 0 && width > line.available) line.available / width else 1f
+  }
+
+  override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+    val scale = scale()
+    if (fm != null) {
+      fm.ascent = -ceil(renderer.heightPx * scale).toInt()
+      fm.descent = ceil(renderer.depthPx * scale).toInt()
+      fm.top = fm.ascent
+      fm.bottom = fm.descent
+    }
+    return min(ceil(renderer.widthPx * scale).toInt(), line.available)
+  }
+
+  override fun draw(
+    canvas: Canvas, text: CharSequence?, start: Int, end: Int,
+    x: Float, top: Int, y: Int, bottom: Int, paint: Paint,
+  ) {
+    val scale = scale()
+    canvas.save()
+    // The formula's baseline sits on the text baseline `y`.
+    canvas.translate(x, y - renderer.heightPx * scale)
+    canvas.scale(scale, scale)
+    renderer.draw(canvas)
+    canvas.restore()
+  }
+
+  companion object {
+    // A stream draws the same formulas again on every update. Failed parses are
+    // kept too, so bad TeX is not parsed again each time.
+    private val parsed = LruCache<String, Result<DisplayList>>(256)
+
+    /** Null when the TeX does not parse or RaTeX cannot load; the caller then shows the source. */
+    fun create(tex: String, display: Boolean, fontSizePx: Float, argb: Int, line: MathLineWidth): MarkdownMathSpan? {
+      val key = "${if (display) "d" else "i"}$argb|$tex"
+      // runCatching also takes the link error of an ABI that RaTeX does not ship.
+      val result = parsed.get(key) ?: runCatching {
+        RaTeXFontLoader.ensureLoaded(AndroidHost.context)
+        RaTeXEngine.parseBlocking(tex, display, argb)
+      }.also { parsed.put(key, it) }
+      val list = result.getOrNull() ?: return null
+      return MarkdownMathSpan(RaTeXRenderer(list, fontSizePx, RaTeXFontLoader::getTypeface), line)
+    }
+  }
+}

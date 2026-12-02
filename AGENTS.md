@@ -45,7 +45,8 @@
 - Tables: columns start at their longest word and never shrink below it (`estimateWordWidths`). The rows sit in a row-direction `ScrollView` whose `ScrollViewContent` has `minWidth` set to the sum of the column minimums; without it Yoga fits the content to the parent and nothing scrolls. Android `ScrollView` is vertical-only (margelo/nitro-ui#904), so on Android the rows sit in a plain view and columns keep only `minColumnWidth`.
 - `virtualize` renders top-level blocks in a NitroUI `List` that fills its parent.
 - The default `document` renderer groups top-level blocks in wrapper views of 32 (`BLOCK_GROUP_SIZE` in `src/node-renderer.tsx`). Group from the first block; never switch a growing document between the flat and the grouped tree.
-- Math renders as monospace TeX text. Text does not follow the OS text size yet.
+- Math: a formula is a `MarkdownTextRun` with `math` set and the TeX in `text`. `MarkdownMathAttachment.swift` and `MarkdownMathSpan.kt` draw it with RaTeX inside the text view; only those two files import RaTeX. A paragraph with a formula lets its lines grow past the fixed line height. Keep the `RaTeX` pin in `Package.swift` and `android/nitro-ui.gradle` on the same version.
+- Text does not follow the OS text size yet.
 - Pipeline order for `Markdown`: `beforeParse` plugins (by `priority`, descending) -> parse or `sourceAst` -> `afterParse` plugins -> `astTransform` -> render. `onError` receives `(error, phase, pluginName?)` and does not abort the pipeline.
 
 ## Streaming

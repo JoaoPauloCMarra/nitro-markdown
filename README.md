@@ -154,7 +154,6 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 
 ## Known gaps
 
-- Math renders as monospace TeX source. There is no formula typesetting yet.
 - Text does not follow the OS text size setting yet.
 - Custom renderers for inline nodes are not called inside paragraphs (see [Custom renderers](#custom-renderers)).
 
@@ -167,7 +166,7 @@ Parser, extraction, session and render failures throw or report `MarkdownError` 
 | `import … from "react-native-nitro-markdown"` | `import … from "nitro-markdown"` |
 | React Native `style` props on `styles.*` | Text keys plus `layout` and `style` on `styles.*` (`MarkdownNodeStyle`) |
 | `style` as a React Native `ViewStyle` | `layout` (Yoga) and `style` (view styling) on `<Markdown>` |
-| `react-native-nitro-markdown/math` (`mathRenderers`) | Removed. Math renders as TeX text. |
+| `react-native-nitro-markdown/math` (`mathRenderers`) | Removed. Math is built in; set `options={{ math: true }}`. |
 | Exports `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock` | Removed. Use `NodeRenderer`, `TextBlockView`, `CodeBlock`, `ListItem` and the others listed in `src/index.ts`. |
 | Inline custom renderers inside paragraphs | Not called. Use `styles`. |
 

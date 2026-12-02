@@ -11,6 +11,7 @@ internal import CxxStdlib
 @_expose(Cxx)
 public struct MarkdownTextRun: Equatable, Hashable, Sendable {
   public let text: String
+  public let math: MarkdownMathMode
   public let color: Double
   public let fontSize: Double
   public let fontWeight: Double
@@ -22,8 +23,9 @@ public struct MarkdownTextRun: Equatable, Hashable, Sendable {
   public let background: Double
   public let link: Double
 
-  public init(text: String, color: Double, fontSize: Double, fontWeight: Double, italic: Bool, monospace: Bool, fontFamily: String, strikethrough: Bool, underline: Bool, background: Double, link: Double) {
+  public init(text: String, math: MarkdownMathMode, color: Double, fontSize: Double, fontWeight: Double, italic: Bool, monospace: Bool, fontFamily: String, strikethrough: Bool, underline: Bool, background: Double, link: Double) {
     self.text = text
+    self.math = math
     self.color = color
     self.fontSize = fontSize
     self.fontWeight = fontWeight
@@ -37,13 +39,18 @@ public struct MarkdownTextRun: Equatable, Hashable, Sendable {
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ text: String, _ color: Double, _ fontSize: Double, _ fontWeight: Double, _ italic: Bool, _ monospace: Bool, _ fontFamily: String, _ strikethrough: Bool, _ underline: Bool, _ background: Double, _ link: Double) -> Self {
-    return Self(text: text, color: color, fontSize: fontSize, fontWeight: fontWeight, italic: italic, monospace: monospace, fontFamily: fontFamily, strikethrough: strikethrough, underline: underline, background: background, link: link)
+  public static func init_cxx(_ text: String, _ math: MarkdownMathMode, _ color: Double, _ fontSize: Double, _ fontWeight: Double, _ italic: Bool, _ monospace: Bool, _ fontFamily: String, _ strikethrough: Bool, _ underline: Bool, _ background: Double, _ link: Double) -> Self {
+    return Self(text: text, math: math, color: color, fontSize: fontSize, fontWeight: fontWeight, italic: italic, monospace: monospace, fontFamily: fontFamily, strikethrough: strikethrough, underline: underline, background: background, link: link)
   }
 
   @_spi(NitroCxx)
   public borrowing func getText_cxx() -> String {
     return self.text
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getMath_cxx() -> MarkdownMathMode {
+    return self.math
   }
 
   @_spi(NitroCxx)

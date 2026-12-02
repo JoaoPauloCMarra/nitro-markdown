@@ -11,6 +11,7 @@
 #include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroMarkdown/private/JMarkdownMathMode.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
 
@@ -22,14 +23,19 @@ namespace margelo::nitro::Markdown {
   struct JMarkdownTextRun final : public jni::JavaClass<JMarkdownTextRun> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/markdown/MarkdownTextRun;";
 
-    static jni::local_ref<JMarkdownTextRun> create(jni::alias_ref<jni::JString> text, jdouble color, jdouble fontSize, jdouble fontWeight, jboolean italic, jboolean monospace, jni::alias_ref<jni::JString> fontFamily, jboolean strikethrough, jboolean underline, jdouble background, jdouble link) {
+    static jni::local_ref<JMarkdownTextRun> create(jni::alias_ref<jni::JString> text, jni::alias_ref<JMarkdownMathMode> math, jdouble color, jdouble fontSize, jdouble fontWeight, jboolean italic, jboolean monospace, jni::alias_ref<jni::JString> fontFamily, jboolean strikethrough, jboolean underline, jdouble background, jdouble link) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JMarkdownTextRun(jni::alias_ref<jni::JString>, jdouble, jdouble, jdouble, jboolean, jboolean, jni::alias_ref<jni::JString>, jboolean, jboolean, jdouble, jdouble)>("fromCpp");
-      return create(clazz, text, color, fontSize, fontWeight, italic, monospace, fontFamily, strikethrough, underline, background, link);
+      static const auto create = clazz->getStaticMethod<JMarkdownTextRun(jni::alias_ref<jni::JString>, jni::alias_ref<JMarkdownMathMode>, jdouble, jdouble, jdouble, jboolean, jboolean, jni::alias_ref<jni::JString>, jboolean, jboolean, jdouble, jdouble)>("fromCpp");
+      return create(clazz, text, math, color, fontSize, fontWeight, italic, monospace, fontFamily, strikethrough, underline, background, link);
     }
 
     jni::local_ref<jni::JString> getText() const {
       static const auto field = javaClassStatic()->getField<jni::JString>("text");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JMarkdownMathMode> getMath() const {
+      static const auto field = javaClassStatic()->getField<JMarkdownMathMode>("math");
       return getFieldValue(field);
     }
 

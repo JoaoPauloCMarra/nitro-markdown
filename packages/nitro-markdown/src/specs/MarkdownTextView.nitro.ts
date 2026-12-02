@@ -3,9 +3,17 @@ import type { View } from "nitro-ui-renderer/hybrids";
 
 export * from "#nitro/MarkdownTextView";
 
+/**
+ * How a run draws. `inline` and `display` draw `text` as a TeX formula in that
+ * TeX style; TeX that does not parse shows as its source.
+ */
+export type MarkdownMathMode = "none" | "inline" | "display";
+
 /** One styled piece of a paragraph. Runs draw in order as one text block. */
 export interface MarkdownTextRun {
+  /** The text, or the TeX source of a math run. */
   text: string;
+  math: MarkdownMathMode;
   /** 0xRRGGBBAA. */
   color: number;
   fontSize: number;

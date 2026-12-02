@@ -10,6 +10,7 @@ import {
 import {
   applyTextStyle,
   baseTextAttributes,
+  displayMathBlock,
   flattenInline,
   isInlineNode,
   plainTextBlock,
@@ -263,12 +264,17 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
       );
 
     case "math_block": {
-      // Without a math renderer display math shows as its TeX source.
+      const style = styles?.math_block;
+      const mathAttributes = applyTextStyle({ ...attributes, fontSize: theme.fontSizes.xl }, style);
+      const viewStyle = blockStyle(undefined, style);
       return (
-        <CodeBlock
-          content={node.content ?? readTextContent(node)}
-          attributes={attributes}
-          {...(styles?.math_block ? { nodeStyle: styles.math_block } : {})}
+        <TextBlockView
+          block={displayMathBlock(node.content ?? readTextContent(node), mathAttributes)}
+          // The formula sets the line height, so a tall one is never clipped.
+          lineHeight={0}
+          textAlign={style?.textAlign ?? "center"}
+          layout={blockLayout({ marginBottom: theme.spacing.l }, style)}
+          {...(viewStyle ? { style: viewStyle } : {})}
         />
       );
     }

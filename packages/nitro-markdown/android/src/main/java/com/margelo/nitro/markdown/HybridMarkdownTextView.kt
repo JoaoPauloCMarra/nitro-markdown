@@ -30,7 +30,11 @@ import kotlin.math.roundToInt
 
 /** One paragraph of styled runs. Link runs become ClickableSpans that report their index. */
 class HybridMarkdownTextView
-private constructor(private val label: TextView, override val nativeState: ViewState) :
+private constructor(
+  private val label: TextView,
+  override val nativeState: ViewState,
+  private val mathLine: MathLineWidth,
+) :
   HybridMarkdownTextViewSpec(), NativeView, ViewOperations by nativeState {
   init {
     nativeState.bind(this)
@@ -58,6 +62,7 @@ private constructor(private val label: TextView, override val nativeState: ViewS
     if (!needsTextUpdate) return
     val density = label.resources.displayMetrics.density
     val builder = SpannableStringBuilder()
+    var widestFormula = 0f
     for (run in runs) {
       require(run.fontSize.isFinite() && run.fontSize > 0) {
         "MarkdownTextRun.fontSize must be a positive, finite number."
@@ -65,13 +70,31 @@ private constructor(private val label: TextView, override val nativeState: ViewS
       require(run.fontWeight.isFinite()) { "MarkdownTextRun.fontWeight must be a finite number." }
       require(isRgba(run.color)) { "MarkdownTextRun.color must be an integer in 0xRRGGBBAA format." }
       val start = builder.length
-      builder.append(run.text)
+      val isMath = run.math != MarkdownMathMode.NONE && run.text.isNotEmpty()
+      val formula = if (isMath) {
+        MarkdownMathSpan.create(
+          run.text,
+          run.math == MarkdownMathMode.DISPLAY,
+          (run.fontSize * density).toFloat(),
+          ViewState.colorToArgb(run.color),
+          mathLine,
+        )
+      } else {
+        null
+      }
+      // One placeholder character stands under a formula.
+      builder.append(if (formula != null) "￼" else run.text)
       val end = builder.length
       if (start == end) continue
       val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
       builder.setSpan(ForegroundColorSpan(ViewState.colorToArgb(run.color)), start, end, flags)
       builder.setSpan(AbsoluteSizeSpan((run.fontSize * density).roundToInt(), false), start, end, flags)
-      builder.setSpan(TypefaceSpan(typeface(run)), start, end, flags)
+      // TeX that does not parse shows as its source.
+      builder.setSpan(TypefaceSpan(if (isMath && formula == null) Typeface.MONOSPACE else typeface(run)), start, end, flags)
+      if (formula != null) {
+        builder.setSpan(formula, start, end, flags)
+        widestFormula = maxOf(widestFormula, formula.naturalWidth)
+      }
       if (run.strikethrough) builder.setSpan(StrikethroughSpan(), start, end, flags)
       if (run.underline) builder.setSpan(UnderlineSpan(), start, end, flags)
       if (run.background != 0.0 && isRgba(run.background)) {
@@ -103,6 +126,7 @@ private constructor(private val label: TextView, override val nativeState: ViewS
         Spanned.SPAN_INCLUSIVE_INCLUSIVE,
       )
     }
+    mathLine.widestFormula = widestFormula
     label.text = builder
     // A movement method makes the TextView clickable, so it would take taps from
     // parent views. Set it only when a link can handle them, as iOS does.
@@ -125,8 +149,9 @@ private constructor(private val label: TextView, override val nativeState: ViewS
       label.includeFontPadding = false
       label.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
       label.highlightColor = Color.TRANSPARENT
-      val state = ViewState(label, measureText(label))
-      return HybridMarkdownTextView(label, state)
+      val mathLine = MathLineWidth()
+      val state = ViewState(label, measureText(label, mathLine))
+      return HybridMarkdownTextView(label, state, mathLine)
     }
   }
 }
@@ -143,6 +168,12 @@ private class FixedLineHeightSpan(private val height: Int) : LineHeightSpan {
   ) {
     val natural = fm.descent - fm.ascent
     if (natural <= 0) return
+    // A formula taller than the line makes its line grow.
+    if (natural > height && text is Spanned &&
+      text.getSpans(start, end, MarkdownMathSpan::class.java).isNotEmpty()
+    ) {
+      return
+    }
     fm.descent = (fm.descent * height.toFloat() / natural).roundToInt()
     fm.ascent = fm.descent - height
     fm.top = fm.ascent
@@ -168,9 +199,17 @@ private fun typeface(run: MarkdownTextRun): Typeface {
   }
 }
 
-private fun measureText(label: TextView): LayoutNode.Measure =
+private fun measureText(label: TextView, mathLine: MathLineWidth): LayoutNode.Measure =
   LayoutNode.Measure { width, widthMode, height, heightMode ->
     val density = label.resources.displayMetrics.density
+    val available = if (widthMode == 0) Int.MAX_VALUE else ceil(width * density).toInt().coerceAtLeast(0)
+    if (available != mathLine.available) {
+      val narrowest = minOf(available, mathLine.available)
+      mathLine.available = available
+      // TextView keeps a formula's measured size, so a formula that the width
+      // change rescales needs a new text layout.
+      if (mathLine.widestFormula > narrowest) label.text = label.text
+    }
     // The layout engine adds padding itself, so measure the text alone.
     val left = label.paddingLeft
     val top = label.paddingTop

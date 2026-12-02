@@ -50,6 +50,8 @@ let package = Package(
     .package(path: "../nitro-core"),
     .package(path: "../nitro-ui-renderer"),
     .package(path: "../nitro-ui-layout"),
+    // KaTeX-compatible math layout and drawing. Pinned: its display list format is 0.x.
+    .package(url: "https://github.com/erweixin/RaTeX", exact: "0.1.16"),
   ],
   targets: [
     .target(
@@ -69,7 +71,7 @@ let package = Package(
     ),
     .target(
       name: name,
-      dependencies: [.target(name: "\(name)AppleCxx")] + nitroDependencies,
+      dependencies: [.target(name: "\(name)AppleCxx"), .product(name: "RaTeX", package: "RaTeX")] + nitroDependencies,
       path: ".",
       exclude: excludes(in: ".", keeping: swiftSources),
       sources: swiftSources,

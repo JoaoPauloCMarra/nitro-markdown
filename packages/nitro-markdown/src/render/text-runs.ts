@@ -11,7 +11,7 @@ import { normalizeInlineMathContent } from "../utils/math-content";
 import { readTextContent } from "../utils/text-content";
 
 /** Fully resolved text attributes; every run carries all of them. */
-export type TextAttributes = Omit<MarkdownTextRun, "text" | "link">;
+export type TextAttributes = Omit<MarkdownTextRun, "text" | "link" | "math">;
 
 /** The text of one paragraph, heading or cell, ready for the native text view. */
 export type TextBlock = {
@@ -113,11 +113,23 @@ const pushText = (
   if (text.length === 0) return;
   ctx.text += text;
   const previous = ctx.runs[ctx.runs.length - 1];
-  if (previous && sameAttributes(previous, attributes, link)) {
+  if (previous && previous.math === "none" && sameAttributes(previous, attributes, link)) {
     previous.text += text;
     return;
   }
-  ctx.runs.push({ ...attributes, text, link });
+  ctx.runs.push({ ...attributes, text, link, math: "none" });
+};
+
+/** A formula is one run of its own: its text is TeX, so it never merges. */
+const pushMath = (
+  ctx: FlattenContext,
+  tex: string,
+  attributes: TextAttributes,
+  link: number,
+): void => {
+  if (tex.length === 0) return;
+  ctx.text += tex;
+  ctx.runs.push({ ...attributes, text: tex, link, math: "inline" });
 };
 
 const inlineCodeAttributes = (
@@ -131,6 +143,15 @@ const inlineCodeAttributes = (
   color: toColor(ctx.theme.colors.code, attributes.color),
   background: toColor(ctx.theme.colors.codeBackground, NO_BACKGROUND),
 });
+
+/** TeX letters look small next to system text, so a formula is one theme step larger. */
+const inlineMathAttributes = (
+  ctx: FlattenContext,
+  attributes: TextAttributes,
+): TextAttributes => {
+  const { m, l } = ctx.theme.fontSizes;
+  return m > 0 ? { ...attributes, fontSize: (attributes.fontSize * l) / m } : attributes;
+};
 
 const visit = (
   ctx: FlattenContext,
@@ -182,11 +203,10 @@ const visit = (
       );
       return;
     case "math_inline":
-      // Without a math renderer a formula shows as its TeX source in monospace.
-      pushText(
+      pushMath(
         ctx,
         normalizeInlineMathContent(node.content ?? readTextContent(node)),
-        applyTextStyle(inlineCodeAttributes(ctx, attributes), styles?.math_inline),
+        applyTextStyle(inlineMathAttributes(ctx, attributes), styles?.math_inline),
         link,
       );
       return;
@@ -235,7 +255,17 @@ export const flattenInline = (
 
 /** One run of plain text, for code blocks and other text the parser does not style. */
 export const plainTextBlock = (text: string, attributes: TextAttributes): TextBlock => ({
-  runs: text.length === 0 ? [] : [{ ...attributes, text, link: -1 }],
+  runs: text.length === 0 ? [] : [{ ...attributes, text, link: -1, math: "none" }],
   links: [],
   text,
 });
+
+/** One display formula as a text block of its own. */
+export const displayMathBlock = (tex: string, attributes: TextAttributes): TextBlock => {
+  const text = tex.trim();
+  return {
+    runs: text.length === 0 ? [] : [{ ...attributes, text, link: -1, math: "display" }],
+    links: [],
+    text,
+  };
+};

@@ -15,7 +15,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - The package is now `nitro-markdown`. It needs `nitro-ui-renderer` `0.2.1`, `nitro-ui-core` `0.2.1`, `nitro-core` `1.0.0-alpha.nightly.137.gd4793c40b8b8` and React `19.3.0`. React Native, Expo and `react-native-nitro-modules` are no longer used. Replace the imports `react-native-nitro-markdown` and `react-native-nitro-markdown/headless` with `nitro-markdown` and `nitro-markdown/headless`.
 - `styles.*` entries are `MarkdownNodeStyle` objects, not React Native styles. Text keys (`color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor`) style the text. `layout` takes NitroUI Yoga layout, and `style` takes view styling (`background`, `borderColor`, `cornerRadius`). Move margins, padding and sizes into `layout`, and backgrounds and borders into `style`.
 - `<Markdown style>` is now NitroUI view styling, and the new `layout` prop takes the container layout. Move React Native `ViewStyle` values into these two props.
-- The `react-native-nitro-markdown/math` subpath and `mathRenderers` are removed. Inline and display math render as monospace TeX source. A custom `math_block` renderer can still draw display formulas.
+- The `react-native-nitro-markdown/math` subpath and `mathRenderers` are removed. Math is built in: inline and display formulas are typeset by RaTeX (KaTeX-compatible) inside the native text view, so no extra package or renderer is needed. A custom `math_block` renderer can still replace display formulas.
 - These exports are removed: `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock`, and the types `LatexMetrics`, `LatexMetricsReader`, `LatexViewComponent`, `LatexViewProps`. Use `NodeRenderer` and `TextBlockView` to draw default content in a custom renderer.
 - Custom renderers for inline nodes (`text`, `bold`, `italic`, `strikethrough`, `link`, `code_inline`, `math_inline`, `line_break`, `soft_break`, `html_inline`) are no longer called inside a paragraph, heading, list item, table cell or block quote. Inline content in a block draws as runs of one native text view. Use `styles.link`, `styles.code_inline` and the other inline style keys instead.
 - Text does not follow the OS text size setting yet.
@@ -24,6 +24,8 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 
 - `MarkdownTextView`: a native view (UITextView on iOS, TextView on Android) that draws styled text runs, including links, with a fixed line height.
 - `TextBlockView`, `NodeRenderer`, `useTextAttributes`, `pressLink`, `flattenInline`, `baseTextAttributes`, `applyTextStyle` and `plainTextBlock` for custom renderers that draw default text.
+- Math typesetting with `options.math`: inline `$…$` and display `$$…$$` formulas draw with [RaTeX](https://github.com/erweixin/RaTeX) `0.1.16` and the KaTeX fonts, in headings, paragraphs, lists, links and table cells. A formula follows the text color and size (`styles.math_inline`, `styles.math_block`), sits on the text baseline, and scales down when it is wider than its line. TeX that does not parse shows as its source. RaTeX adds about 3.2 MB of native code per Android ABI and 0.5 MB of fonts.
+- `MarkdownTextRun.math` (`"none"`, `"inline"`, `"display"`) and `displayMathBlock` for custom renderers that draw formulas.
 - Style types `MarkdownNodeStyle`, `MarkdownTextStyle`, `MarkdownLayoutStyle` and `MarkdownFontWeight`.
 
 ### Changed

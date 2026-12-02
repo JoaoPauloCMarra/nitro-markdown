@@ -1,0 +1,8 @@
+// Applied by the NitroUI runtime module. RaTeX lays out and draws math formulas.
+// Pinned: its display list format is 0.x.
+dependencies {
+  implementation "io.github.erweixin:ratex-android:0.1.16"
+  // RaTeX asks for kotlinx-serialization-json 1.6.3. The NitroUI runtime module has
+  // 1.8.1 as compileOnly, and Gradle fails when the runtime classpath resolves lower.
+  implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1"
+}

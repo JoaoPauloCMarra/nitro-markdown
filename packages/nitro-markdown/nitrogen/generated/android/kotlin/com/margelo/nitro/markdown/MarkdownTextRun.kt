@@ -22,6 +22,9 @@ data class MarkdownTextRun(
   val text: String,
   @DoNotStrip
   @Keep
+  val math: MarkdownMathMode,
+  @DoNotStrip
+  @Keep
   val color: Double,
   @DoNotStrip
   @Keep
@@ -55,6 +58,7 @@ data class MarkdownTextRun(
     if (this === other) return true
     if (other !is MarkdownTextRun) return false
     return this.text == other.text
+      && this.math == other.math
       && this.color.toBits() == other.color.toBits()
       && this.fontSize.toBits() == other.fontSize.toBits()
       && this.fontWeight.toBits() == other.fontWeight.toBits()
@@ -69,6 +73,7 @@ data class MarkdownTextRun(
 
   override fun hashCode(): Int {
     var result = this.text.hashCode()
+    result = 31 * result + this.math.hashCode()
     result = 31 * result + this.color.hashCode()
     result = 31 * result + this.fontSize.hashCode()
     result = 31 * result + this.fontWeight.hashCode()
@@ -90,8 +95,8 @@ data class MarkdownTextRun(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(text: String, color: Double, fontSize: Double, fontWeight: Double, italic: Boolean, monospace: Boolean, fontFamily: String, strikethrough: Boolean, underline: Boolean, background: Double, link: Double): MarkdownTextRun {
-      return MarkdownTextRun(text, color, fontSize, fontWeight, italic, monospace, fontFamily, strikethrough, underline, background, link)
+    private fun fromCpp(text: String, math: MarkdownMathMode, color: Double, fontSize: Double, fontWeight: Double, italic: Boolean, monospace: Boolean, fontFamily: String, strikethrough: Boolean, underline: Boolean, background: Double, link: Double): MarkdownTextRun {
+      return MarkdownTextRun(text, math, color, fontSize, fontWeight, italic, monospace, fontFamily, strikethrough, underline, background, link)
     }
   }
 }

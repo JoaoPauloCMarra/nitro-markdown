@@ -119,11 +119,28 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     paragraph.alignment = Self.alignment(textAlign)
     if lineHeight.isFinite, lineHeight > 0 {
       paragraph.minimumLineHeight = lineHeight
-      paragraph.maximumLineHeight = lineHeight
+      // A formula taller than the line makes its line grow.
+      if !runs.contains(where: { $0.math != .none }) { paragraph.maximumLineHeight = lineHeight }
     }
     let result = NSMutableAttributedString()
     for run in runs {
-      result.append(NSAttributedString(string: run.text, attributes: try Self.attributes(run, paragraph, lineHeight)))
+      var attributes = try Self.attributes(run, paragraph, lineHeight)
+      guard run.math != .none else {
+        result.append(NSAttributedString(string: run.text, attributes: attributes))
+        continue
+      }
+      if let rgba = UInt32(exactly: run.color),
+        let formula = MarkdownMathAttachment(
+          tex: run.text, display: run.math == .display, fontSize: run.fontSize, rgba: rgba, color: Self.color(rgba))
+      {
+        let piece = NSMutableAttributedString(attachment: formula)
+        piece.addAttributes(attributes, range: NSRange(location: 0, length: piece.length))
+        result.append(piece)
+      } else {
+        // TeX that does not parse shows as its source.
+        attributes[.font] = UIFont.monospacedSystemFont(ofSize: run.fontSize, weight: .regular)
+        result.append(NSAttributedString(string: run.text, attributes: attributes))
+      }
     }
     measureBox.text = result
     view.attributedText = result

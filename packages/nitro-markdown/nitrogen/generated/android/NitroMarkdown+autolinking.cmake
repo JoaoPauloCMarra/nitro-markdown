@@ -17,6 +17,7 @@ target_sources(NitroMarkdown PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridMarkdownSessionSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCallback_void_double.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridMarkdownTextViewSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JMarkdownMathMode.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JMarkdownTextAlign.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JMarkdownTextRun.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridMarkdownParserSpec.cpp"

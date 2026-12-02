@@ -194,7 +194,7 @@ export const CodeBlock: FC<CodeBlockProps> = ({ content, language, attributes, n
         const color = toColor(colors[token.type], codeAttributes.color);
         const previous = runs[runs.length - 1];
         if (previous && previous.color === color) previous.text += token.text;
-        else runs.push({ ...codeAttributes, color, text: token.text, link: -1 });
+        else runs.push({ ...codeAttributes, color, text: token.text, link: -1, math: "none" });
       }
       return { runs, links: [], text };
     } catch (error) {
