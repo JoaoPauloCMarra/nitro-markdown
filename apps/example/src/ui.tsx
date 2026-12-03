@@ -348,7 +348,9 @@ const FORMS: readonly FormProps[] = [
  * rings that move slowly across the whole screen, under a veil that darkens
  * toward the bottom. It is mounted one time, behind every screen, so the
  * forms keep their course when the screen changes and the glass above always
- * has something to show. While `still` is true the forms stop where they are.
+ * has something to show. While `still` is true the forms stop where they are
+ * and are hidden. Each form sets its own opacity on the native view, so the
+ * forms are hidden through their parent.
  */
 export const Backdrop = memo(function Backdrop({ still }: { still: boolean }) {
   return (
@@ -357,12 +359,14 @@ export const Backdrop = memo(function Backdrop({ still }: { still: boolean }) {
       layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' }}
       style={{ background: palette.ink }}
     >
-      {LIGHTS.map((light, index) => (
-        <Light key={index} {...light} moving={!still} />
-      ))}
-      {FORMS.map((form, index) => (
-        <Form key={index} {...form} moving={!still} />
-      ))}
+      <View layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} style={{ opacity: still ? 0 : 1 }}>
+        {LIGHTS.map((light, index) => (
+          <Light key={index} {...light} moving={!still} />
+        ))}
+        {FORMS.map((form, index) => (
+          <Form key={index} {...form} moving={!still} />
+        ))}
+      </View>
       <View
         layout={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         style={{
@@ -377,9 +381,10 @@ export const Backdrop = memo(function Backdrop({ still }: { still: boolean }) {
 })
 
 /**
- * Holds the backdrop still while it is called with true. The forms move on the
- * UI thread, so the Bench screen holds them during a run: their frames would
- * count in its times.
+ * Stops and hides the forms of the backdrop while it is called with true. The
+ * Bench screen does this during a run: the forms move on the UI thread, and on
+ * a Galaxy S24 Ultra a doc append took 38 ms with the still forms drawn and
+ * 6 ms without them.
  */
 export const HoldBackdrop = createContext<(still: boolean) => void>(() => {})
 

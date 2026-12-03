@@ -563,7 +563,7 @@ export function BenchScreen() {
         </RenderProbe>
       ) : (
         <Hint>
-          {`Pick a case. Each of the ${RENDER_RUNS} runs mounts the document on an empty screen, then appends a paragraph. Commit is the time until the views exist. Frame is the time until the next frame, so it moves in steps of one frame. The background stands still during a run.`}
+          {`Pick a case. Each of the ${RENDER_RUNS} runs mounts the document on an empty screen, then appends a paragraph. Commit is the time until the views exist. Frame is the time until the next frame, so it moves in steps of one frame. The shapes of the background are hidden during a run.`}
         </Hint>
       )}
     </Screen>
