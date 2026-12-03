@@ -157,7 +157,9 @@ export function Hint({ children }: { children: string }) {
 
 /**
  * A pill. The light fill is for the one action that starts the demo and for
- * the selected pill of a group; every other pill is a quiet indigo.
+ * the selected pill of a group; every other pill is a quiet indigo. Pill text
+ * is `Type`: on Android, NitroUI `Text` can lose the last word of a pill
+ * (margelo/nitro-ui#967).
  */
 export function Button({ title, onPress, active = false }: { title: string; onPress: () => void; active?: boolean }) {
   const { ref, tap } = usePress(onPress)
@@ -168,9 +170,9 @@ export function Button({ title, onPress, active = false }: { title: string; onPr
       layout={PILL_LAYOUT}
       style={useMemo(() => glass(active ? 'light' : 'clear', 19), [active])}
     >
-      <Text color={active ? palette.ink : palette.text} fontSize={12} fontWeight="semibold">
+      <Type size={12} weight={600} color={active ? palette.ink : palette.text}>
         {title.toUpperCase()}
-      </Text>
+      </Type>
     </View>
   )
 }
@@ -179,9 +181,9 @@ export function Button({ title, onPress, active = false }: { title: string; onPr
 export function Tag({ children }: { children: string }) {
   return (
     <View layout={{ paddingVertical: 4, paddingHorizontal: 10, borderWidth: 1 }} style={useMemo(() => glass('clear', 12), [])}>
-      <Text color={palette.text} fontSize={10} fontWeight="semibold">
+      <Type size={10} weight={600}>
         {children.toUpperCase()}
-      </Text>
+      </Type>
     </View>
   )
 }

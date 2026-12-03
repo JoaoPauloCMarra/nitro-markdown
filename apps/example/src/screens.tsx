@@ -575,7 +575,7 @@ export function VirtualizedScreen() {
   return (
     <View layout={{ flex: 1 }}>
       <Controls>
-        <Status>virtualized List document</Status>
+        <Status>list virtualized document</Status>
       </Controls>
       <View layout={{ flex: 1, paddingHorizontal: 16 }}>
         <Markdown theme={THEME} virtualize options={PARSER_OPTIONS}>{doc}</Markdown>
