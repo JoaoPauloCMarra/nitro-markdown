@@ -1,4 +1,4 @@
-import { createRef } from 'react'
+import { createRef, type ReactNode } from 'react'
 import { ScrollView, ScrollViewContent, Text, View, type ViewRef } from 'nitro-ui-renderer'
 import { describe, expect, fn, it, render, waitFor } from 'nitro-ui-harness'
 import {
@@ -30,35 +30,66 @@ const runsFor = (markdown: string): MarkdownTextRun[] =>
     undefined,
   ).runs
 
+// The native view scales the line height with the OS text size, and iOS rounds
+// a frame up to a whole point. A test divides a text of RULER_LINES hard lines
+// to get the line height on the device, instead of expecting 24.
+const ONE_LINE = 'Short line'
+const RULER_LINES = 20
+const RULER = Array.from({ length: RULER_LINES }, (_, i) => `Line ${i}`).join('  \n')
+
+function Lines({ ruler, children }: { ruler: { current: FramedView | null }; children: ReactNode }) {
+  return (
+    <ScrollView>
+      <ScrollViewContent layout={{ width: 300 }}>
+        <MarkdownTextView ref={ruler as never} runs={runsFor(RULER)} lineHeight={24} />
+        {children}
+      </ScrollViewContent>
+    </ScrollView>
+  )
+}
+
+const lineHeightOf = (ruler: { current: FramedView | null }): number => heightOf(ruler) / RULER_LINES
+
 describe('MarkdownTextView', () => {
   it('sizes to one line of text', async () => {
+    const ruler = createRef<FramedView>()
+    const doubleRuler = createRef<FramedView>()
     const ref = createRef<FramedView>()
     await render(
-      <View layout={{ width: 300 }}>
-        <MarkdownTextView ref={ref as never} runs={runsFor('Short line')} lineHeight={24} />
-      </View>,
+      <Lines ruler={ruler}>
+        <MarkdownTextView ref={doubleRuler as never} runs={runsFor(RULER)} lineHeight={48} />
+        <MarkdownTextView ref={ref as never} runs={runsFor(ONE_LINE)} lineHeight={24} />
+      </Lines>,
     )
-    await waitFor(() => expect(heightOf(ref)).toBe(24))
+    await waitFor(() => expect(heightOf(ruler)).toBeGreaterThan(0))
+    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(0))
+    // The view uses the line height it is given, not the font's own.
+    expect(heightOf(doubleRuler) / heightOf(ruler)).toBeCloseTo(2, 1)
+    expect(heightOf(ref)).toBeGreaterThanOrEqual(lineHeightOf(ruler) - 0.1)
+    expect(heightOf(ref)).toBeLessThan(lineHeightOf(ruler) + 1)
   })
 
   it('wraps long text and grows when its runs change', async () => {
+    const ruler = createRef<FramedView>()
     const ref = createRef<FramedView>()
     const long = 'Some **bold**, some *italic*, `inline code` and a [link](https://nitro-ui.com). '.repeat(4)
     const view = await render(
-      <View layout={{ width: 300 }}>
+      <Lines ruler={ruler}>
         <MarkdownTextView ref={ref as never} runs={runsFor(long)} lineHeight={24} />
-      </View>,
+      </Lines>,
     )
-    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(24 * 3))
+    await waitFor(() => expect(heightOf(ruler)).toBeGreaterThan(0))
+    await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(lineHeightOf(ruler) * 3))
     const before = heightOf(ref)
     await view.rerender(
-      <View layout={{ width: 300 }}>
+      <Lines ruler={ruler}>
         <MarkdownTextView ref={ref as never} runs={runsFor(long.repeat(2))} lineHeight={24} />
-      </View>,
+      </Lines>,
     )
     await waitFor(() => expect(heightOf(ref)).toBeGreaterThan(before * 1.5))
-    // Every line is a whole multiple of the fixed line height.
-    expect(heightOf(ref) % 24).toBe(0)
+    // Every line has the fixed line height.
+    const lines = heightOf(ref) / lineHeightOf(ruler)
+    expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.1)
   })
 
   it('keeps the runs it was given', async () => {
@@ -139,10 +170,12 @@ describe('long text', () => {
 
 describe('Math', () => {
   it('keeps the line height for a small formula and grows it for a tall one', async () => {
+    const line = createRef<FramedView>()
     const small = createRef<FramedView>()
     const tall = createRef<FramedView>()
     await render(
       <View layout={{ width: 300 }}>
+        <MarkdownTextView ref={line as never} runs={runsFor(ONE_LINE)} lineHeight={24} />
         <MarkdownTextView ref={small as never} runs={mathRunsFor('Area $x$ here')} lineHeight={24} />
         <MarkdownTextView
           ref={tall as never}
@@ -152,7 +185,7 @@ describe('Math', () => {
       </View>,
     )
     await waitFor(() => expect(heightOf(tall)).toBeGreaterThan(60))
-    expect(heightOf(small)).toBe(24)
+    expect(heightOf(small)).toBe(heightOf(line))
   })
 
   it('scales a display formula down to the width of its container', async () => {

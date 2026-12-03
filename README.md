@@ -61,6 +61,8 @@ NitroUI, `nitro-core` and React are peer dependencies. The package uses the copi
 | `react` | `19.3.0` |
 | Platforms | iOS and Android. Web is not supported. |
 
+Each NitroUI release depends on one exact `nitro-core` build, and the native code of this package is generated against that build. NitroUI 0.3.0 uses the build in the table. If a later 0.3 release moves to another build, use a release of this package that lists that build.
+
 ## Quick start
 
 ```tsx

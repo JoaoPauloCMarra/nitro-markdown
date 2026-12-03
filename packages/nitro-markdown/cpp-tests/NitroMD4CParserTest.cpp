@@ -365,7 +365,19 @@ public:
             std::chrono::steady_clock::now() - runStarted
         ).count();
         TestRunner::assertEqual(400000, static_cast<int>(runEdits.size()), "LatexDelimiters: every pair in a long run is rewritten");
-        TestRunner::assertTrue(runElapsed < 5000, "LatexDelimiters: a long run with no space is scanned in bounded time");
+        // A sanitizer build on a busy machine took more than 5 s for the linear scan.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+        constexpr long long runLimitMs = 20000;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+        constexpr long long runLimitMs = 20000;
+#else
+        constexpr long long runLimitMs = 5000;
+#endif
+#else
+        constexpr long long runLimitMs = 5000;
+#endif
+        TestRunner::assertTrue(runElapsed < runLimitMs, "LatexDelimiters: a long run with no space is scanned in bounded time");
     }
 
     static void testEntityDecoding() {
