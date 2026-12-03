@@ -63,6 +63,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - An app that compiles `node_modules` with the React Compiler runs the package as published: each module with a component or a hook opts out with `"use no memo"`, because the package is memoized by hand.
 - A re-render with the same text does not set the native text again.
 - Android: a very long text (100,000 characters) no longer blocks the UI for tens of seconds on its first layout.
+- Android: text keeps its lines when the layout makes a `MarkdownTextView` 1 pixel narrower than the text it measured. Before, a word that ended at the right edge moved to a line below the view and was cut off, for example the last word of a short label in a row, or of a line in a chat bubble with a `maxWidth`.
 - A formula larger than 2048 points on iOS or 16384 pixels on Android, and TeX that does not parse, show as source text. Source longer than 2000 characters is cut.
 - Table column widths count a formula as one word of about its drawn symbols.
 - Android: a formula wider than its line fits again after the width changes (rotation).
