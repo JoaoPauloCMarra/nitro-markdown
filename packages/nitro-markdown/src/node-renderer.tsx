@@ -1,3 +1,4 @@
+"use no memo";
 import { createContext, memo, useContext, useMemo, type FC, type ReactElement, type ReactNode } from "react";
 import { View } from "nitro-ui-renderer";
 import type { MarkdownNode } from "./headless";

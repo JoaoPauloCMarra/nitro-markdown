@@ -1,3 +1,4 @@
+"use no memo";
 import { useMemo, type FC } from "react";
 import { Platform } from "nitro-ui-core";
 import { ScrollView, ScrollViewContent, View } from "nitro-ui-renderer";
@@ -10,10 +11,8 @@ import { estimateColumnWidths, estimateWordWidths, extractTableData } from "./ta
 
 export const DEFAULT_MIN_COLUMN_WIDTH = 60;
 const CELL_PADDING: MarkdownLayoutStyle = { paddingVertical: 10, paddingHorizontal: 10 };
-// Average glyph width of the system font, as a fraction of its size.
-const CHAR_WIDTH_RATIO = 0.6;
-// Header cells use weight 600, whose glyphs are about 5% wider.
-const HEADER_CHAR_WIDTH_RATIO = 0.63;
+// Header cells use weight 600, whose glyphs are up to 5% wider.
+const HEADER_GLYPH_SCALE = 1.05;
 
 // Resolves one edge like Yoga: the edge, then the axis, then `padding`. Percentages count as 0.
 const paddingOf = (layout: MarkdownLayoutStyle, edge: "paddingLeft" | "paddingRight"): number => {
@@ -93,9 +92,9 @@ export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
       headers,
       rows,
       columnCount,
-      cellAttributes.fontSize * CHAR_WIDTH_RATIO,
+      cellAttributes.fontSize,
       paddingOf(layout, "paddingLeft") + paddingOf(layout, "paddingRight"),
-      cellAttributes.fontSize * HEADER_CHAR_WIDTH_RATIO,
+      HEADER_GLYPH_SCALE,
     );
   }, [headers, rows, columnCount, cellAttributes.fontSize, cellLayout]);
   // TODO: Android ScrollView cannot scroll sideways (https://github.com/margelo/nitro-ui/issues/904).

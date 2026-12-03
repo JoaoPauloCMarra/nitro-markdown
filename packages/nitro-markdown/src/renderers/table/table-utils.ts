@@ -94,7 +94,41 @@ export const estimateColumnWidths = (
   return widths;
 };
 
-const MAX_WORD_CHARS = 20;
+/**
+ * Advance widths in em of the regular system font: SF Pro on iOS (measured at
+ * 14 pt) and Roboto on Android, rounded up to the wider of the two, in a few
+ * classes. The classes also hold the semibold of a header divided by its
+ * scale.
+ */
+const GLYPH_EM = (() => {
+  const table = new Array<number>(128).fill(0.64); // Digits and most symbols.
+  const set = (chars: string, em: number) => {
+    for (const char of chars) table[char.charCodeAt(0)] = em;
+  };
+  set("abcdeghknopqsuvxyz", 0.61);
+  set("ABCDEFGHJKLNOPQRSTUVXYZ&w", 0.78);
+  set("mMW%@", 0.96);
+  set("-*\"?`1", 0.51);
+  set("frt()[]{}/\\", 0.39);
+  set("ijlI!|',.:;", 0.32);
+  return table;
+})();
+/** A glyph outside ASCII. A line can break between CJK glyphs, which are about 1 em. */
+const OTHER_GLYPH_EM = 0.78;
+/** One symbol of a formula at the size of the text. */
+const MATH_SYMBOL_EM = 0.6;
+/** The system monospaced fonts draw every glyph at 0.6 em, and a code span is never larger than its cell text. */
+const CODE_GLYPH_EM = 0.61;
+/** About 20 glyphs. A longer word breaks, so its column does not take the screen. */
+const MAX_WORD_EM = 12;
+
+const glyphsEm = (text: string): number => {
+  let em = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    em += GLYPH_EM[text.charCodeAt(index)] ?? OTHER_GLYPH_EM;
+  }
+  return em;
+};
 
 const hasMath = (node: MarkdownNode): boolean =>
   node.type === "math_inline" || (node.children?.some(hasMath) ?? false);
@@ -105,42 +139,60 @@ const mathSymbols = (tex: string): number =>
     .replace(/\\[a-zA-Z]+/g, "x")
     .replace(/[\s{}^_\\]/g, "").length;
 
-/** The text of a cell with a space at each line break, so a break ends a word. */
-const wordsText = (node: MarkdownNode): string => {
-  if (node.type === "line_break" || node.type === "soft_break") return " ";
-  if (node.content) return node.content;
-  return (node.children ?? []).map(wordsText).join("");
+/** A line break ends a word, and a code span draws in the monospaced font. */
+const longestTextWordEm = (node: MarkdownNode): number => {
+  let longest = 0;
+  let word = 0;
+  const endWord = () => {
+    longest = Math.max(longest, word);
+    word = 0;
+  };
+  const visit = (current: MarkdownNode, code: boolean): void => {
+    if (current.type === "line_break" || current.type === "soft_break") {
+      endWord();
+      return;
+    }
+    const inCode = code || current.type === "code_inline";
+    if (!current.content) {
+      for (const child of current.children ?? []) visit(child, inCode);
+      return;
+    }
+    for (const [index, part] of current.content.split(/\s/).entries()) {
+      if (index > 0) endWord();
+      word += inCode ? part.length * CODE_GLYPH_EM : glyphsEm(part);
+    }
+  };
+  visit(node, false);
+  endWord();
+  return Math.min(longest, MAX_WORD_EM);
 };
 
-const longestWordChars = (node: MarkdownNode | undefined): number => {
+const longestWordEm = (node: MarkdownNode | undefined): number => {
   if (!node) return 0;
   if (node.type === "math_inline") {
-    return Math.min(mathSymbols(node.content ?? readTextContent(node)), MAX_WORD_CHARS);
+    return Math.min(mathSymbols(node.content ?? readTextContent(node)) * MATH_SYMBOL_EM, MAX_WORD_EM);
   }
   if (hasMath(node)) {
-    return Math.max(0, ...(node.children ?? []).map(longestWordChars));
+    return Math.max(0, ...(node.children ?? []).map(longestWordEm));
   }
-  let longest = 0;
-  for (const word of wordsText(node).split(/\s+/)) {
-    longest = Math.max(longest, Math.min(word.length, MAX_WORD_CHARS));
-  }
-  return longest;
+  return longestTextWordEm(node);
 };
 
 /**
  * Estimates, per column, the width that keeps its longest word on one line.
  * The table uses it as each column's flex basis and minimum width, so words never break.
+ * `headerScale` is how much wider the glyphs of a header cell are.
  */
 export const estimateWordWidths = (
   headers: readonly MarkdownNode[],
   rows: readonly (readonly MarkdownNode[])[],
   columnCount: number,
-  charWidth: number,
+  fontSize: number,
   padding: number,
-  headerCharWidth = charWidth,
+  headerScale = 1,
 ): number[] =>
   Array.from({ length: columnCount }, (_, col) => {
-    let chars = 0;
-    for (const row of rows) chars = Math.max(chars, longestWordChars(row[col]));
-    return Math.max(longestWordChars(headers[col]) * headerCharWidth, chars * charWidth) + padding;
+    let em = 0;
+    for (const row of rows) em = Math.max(em, longestWordEm(row[col]));
+    return Math.max(longestWordEm(headers[col]) * headerScale, em) * fontSize + padding;
   });

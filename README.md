@@ -6,13 +6,13 @@
 
 Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps on iOS and Android.
 
-<p>
-  <img src="docs/assets/example-index.png" alt="The index of the example app, with its eight demos" width="260" />
-  <img src="docs/assets/example-document.png" alt="A Markdown document in the dark theme" width="260" />
-  <img src="docs/assets/example-stream.png" alt="A streamed document that follows its end" width="260" />
+<p align="center">
+  <img src="docs/assets/ios-index.png" alt="The index of the example app on an iPhone 17e, with its eight demos" width="300" />
+  &nbsp;&nbsp;
+  <img src="docs/assets/android-index.png" alt="The index of the example app on an Android 15 emulator, with its eight demos" width="300" />
 </p>
 
-The pictures show the example app in `apps/example` on an iPhone.
+<p align="center"><sub>The example app in <code>apps/example</code>, Release builds on an iPhone 17e (left) and an Android 15 emulator (right).</sub></p>
 
 A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the AST. Each paragraph, heading and table cell draws as one native text view: TextKit on iOS, `TextView` on Android.
 
@@ -30,6 +30,7 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 
 - [Install](#install)
 - [Quick start](#quick-start)
+- [Performance](#performance)
 - [Streaming](#streaming)
 - [Headless parsing](#headless-parsing)
 - [Parser options](#parser-options)
@@ -88,6 +89,68 @@ The props you will use most:
 | `virtualize` | Render the blocks in a native `List`. |
 
 All props are in the [API reference](docs/api.md#markdown).
+
+## Performance
+
+The Bench screen of the example app times the render path on a device. Each case mounts the document on an empty screen 20 times and appends one paragraph after each mount. The numbers come from Release builds.
+
+| iPhone 17e | Android 15 emulator |
+| :---: | :---: |
+| <img src="docs/assets/ios-bench-doc.png" alt="Bench results for the doc case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-doc.png" alt="Bench results for the doc case on an Android 15 emulator" width="360" /> |
+
+| Case | Document |
+| --- | --- |
+| doc | The sample document: 6,542 characters of headings, lists, tables, code, images and formulas. |
+| math | 100 formulas in 4,292 characters: 40 paragraphs with 2 inline formulas each, and 20 display formulas. |
+| math&nbsp;off | The same text with `math: false`, so the formulas show as TeX source. |
+| edge | The 13 pages of the Edge demo: 6,976 characters. |
+
+Each cell is `commit / frame` in milliseconds. Both times start at the frame callback that starts the mount or the append:
+
+- **commit**: until React commits and the native views exist.
+- **frame**: until the first frame callback after the commit.
+- **first** is the first mount. **p50** and **p90** are over the other 19 mounts, and over the 20 appends.
+- **parse**: the mean time of one `parseMarkdownWithOptions` call on the document.
+
+**iPhone 17e**, iOS 27.2, 60 Hz:
+
+| Case | Mount first | Mount p50 | Mount p90 | Append p50 | Append p90 | Parse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| doc | 58.8 / 83.3 | 27.2 / 33.5 | 28.0 / 36.0 | 1.5 / 16.7 | 1.6 / 16.7 | 1.30 |
+| math | 24.1 / 66.7 | 27.3 / 33.7 | 29.6 / 37.0 | 3.5 / 16.6 | 3.8 / 16.7 | 0.63 |
+| math off | 24.5 / 33.3 | 24.6 / 33.4 | 25.7 / 33.4 | 3.1 / 16.7 | 3.4 / 16.7 | 0.30 |
+| edge | 70.0 / 83.5 | 28.8 / 37.7 | 29.9 / 50.1 | 1.6 / 16.7 | 1.7 / 16.7 | 1.12 |
+
+**Android 15 emulator** (API 35, arm64) on an Apple M4 Pro Mac, 60 Hz. The emulator runs on the CPU of the Mac, so do not compare these times with the iPhone times.
+
+| Case | Mount first | Mount p50 | Mount p90 | Append p50 | Append p90 | Parse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| doc | 66.6 / 66.8 | 24.4 / 32.6 | 31.5 / 33.9 | 3.4 / 16.8 | 10.9 / 18.5 | 0.94 |
+| math | 25.0 / 34.1 | 10.0 / 16.5 | 11.0 / 17.4 | 4.4 / 16.7 | 5.1 / 17.1 | 0.18 |
+| math off | 24.3 / 33.0 | 9.0 / 16.7 | 12.3 / 17.1 | 4.6 / 16.8 | 5.6 / 17.6 | 0.10 |
+| edge | 51.1 / 51.1 | 30.9 / 33.8 | 40.5 / 40.5 | 3.8 / 17.0 | 10.3 / 20.0 | 0.57 |
+
+- An append renders only the new paragraph. The other blocks keep their native views.
+- On iOS, Core Animation draws the text after the frame callback, so the draw time is in neither column.
+- The animated background of the example stands still during a run.
+
+<details>
+<summary>Screenshots of the math, math off and edge cases</summary>
+
+| iPhone 17e | Android 15 emulator |
+| :---: | :---: |
+| <img src="docs/assets/ios-bench-math.png" alt="Bench results for the math case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-math.png" alt="Bench results for the math case on an Android 15 emulator" width="360" /> |
+| <img src="docs/assets/ios-bench-math-off.png" alt="Bench results for the math off case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-math-off.png" alt="Bench results for the math off case on an Android 15 emulator" width="360" /> |
+| <img src="docs/assets/ios-bench-edge.png" alt="Bench results for the edge case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-edge.png" alt="Bench results for the edge case on an Android 15 emulator" width="360" /> |
+
+</details>
+
+To measure a change, run a Release build and open Bench:
+
+```bash
+bun run example:ios --device <UDID> --release
+bun run example:android --device <adb-serial> --release
+```
 
 ## Streaming
 

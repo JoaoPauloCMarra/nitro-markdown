@@ -9,7 +9,8 @@ internal import UIKit
 final class MarkdownTextLayout {
   let storage = NSTextStorage()
   let layoutManager = NSLayoutManager()
-  let container = NSTextContainer(size: .zero)
+  /// An unlimited height: TextKit drops a line that does not fit the container.
+  let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
 
   init() {
     container.lineFragmentPadding = 0
@@ -19,14 +20,33 @@ final class MarkdownTextLayout {
 
   var text: NSAttributedString {
     get { storage }
-    set { storage.setAttributedString(newValue) }
+    set {
+      // An attached layout manager lays new text out at once, at the width of
+      // the old text. The measure callback lays it out one time, at its width.
+      storage.removeLayoutManager(layoutManager)
+      storage.setAttributedString(newValue)
+      storage.addLayoutManager(layoutManager)
+    }
   }
 
-  /// An unlimited height: TextKit drops a line that does not fit the container.
+  /// A new container size lays the text out again, so an equal width keeps it.
   func measure(width: CGFloat) -> CGSize {
-    container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+    if container.size.width != width {
+      container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+    }
     layoutManager.ensureLayout(for: container)
     return layoutManager.usedRect(for: container).size
+  }
+
+  /// The layout for a view of this width. The layout engine rounds a frame to
+  /// pixels, so the view can be a fraction of a point wider or narrower than
+  /// the measured width: the measured layout stays, and its height stays right.
+  func prepareToDraw(width: CGFloat) {
+    guard abs(container.size.width - width) >= 1 else {
+      layoutManager.ensureLayout(for: container)
+      return
+    }
+    _ = measure(width: width)
   }
 }
 
@@ -54,6 +74,66 @@ final class MarkdownTextCanvas: UIView {
   }
 
   required init?(coder: NSCoder) { nil }
+
+  override class var layerClass: AnyClass { MarkdownTextLayer.self }
+
+  /// Where the drawing of this view stands. Only `displayRequested()` changes it.
+  private enum DisplayState {
+    /// The layer shows the text, or Core Animation will ask it to draw.
+    case shown
+    /// Far from the visible part: the layer is empty, and these scroll views
+    /// ask again when they bring the view near.
+    case waiting([MarkdownScrollWatcher])
+  }
+
+  private var displayState = DisplayState.shown
+
+  private var scrollViews: [UIScrollView] {
+    sequence(first: self as UIView, next: { $0.superview }).compactMap { $0 as? UIScrollView }
+  }
+
+  /// True near the visible part of every scroll view this view is in, and
+  /// true outside a scroll view.
+  func isNearVisible() -> Bool {
+    scrollViews.allSatisfy { scroll in
+      let margin = MarkdownScrollWatcher.margin(of: scroll)
+      return convert(bounds, to: scroll).intersects(scroll.bounds.insetBy(dx: -margin, dy: -margin))
+    }
+  }
+
+  /// For the layer: true to draw now. False leaves the layer empty until a
+  /// scroll view asks again. Only the layer decides near or far: in the middle
+  /// of a layout pass the geometry can still change.
+  func displayRequested() -> Bool {
+    if case .waiting(let watchers) = displayState { watchers.forEach { $0.remove(self) } }
+    guard !isNearVisible() else {
+      displayState = .shown
+      return true
+    }
+    let watchers = scrollViews.map(MarkdownScrollWatcher.of)
+    watchers.forEach { $0.add(self) }
+    displayState = .waiting(watchers)
+    return false
+  }
+
+  /// A scroll view brought this view near, or the view moved and its scroll
+  /// views can be others: a waiting view decides again when its layer draws.
+  func askAgain() {
+    switch displayState {
+    case .shown: break
+    case .waiting: layer.setNeedsDisplay()
+    }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    askAgain()
+  }
+
+  override func didMoveToSuperview() {
+    super.didMoveToSuperview()
+    askAgain()
+  }
 
   var textWidth: CGFloat { max(0, bounds.width - insets.left - insets.right) }
 
@@ -92,9 +172,15 @@ final class MarkdownTextCanvas: UIView {
   override func draw(_ rect: CGRect) {
     guard textView == nil else { return }
     // The measure callback can leave another width in the container.
-    _ = layout.measure(width: textWidth)
+    layout.prepareToDraw(width: textWidth)
     let glyphs = layout.layoutManager.glyphRange(for: layout.container)
     let origin = CGPoint(x: insets.left, y: insets.top)
+    // Formula bitmaps have whole pixel sizes, but a glyph position can put
+    // them between pixels. Without interpolation they draw as they are, with
+    // no blur and no resampling. A screen of another scale must resample them.
+    if contentScaleFactor == MarkdownMathAttachment.pixelScale {
+      UIGraphicsGetCurrentContext()?.interpolationQuality = .none
+    }
     layout.layoutManager.drawBackground(forGlyphRange: glyphs, at: origin)
     layout.layoutManager.drawGlyphs(forGlyphRange: glyphs, at: origin)
   }
@@ -110,7 +196,8 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
 
   private let layout: MarkdownTextLayout
-  private let tap = UITapGestureRecognizer()
+  /// Exists from the first link handler on: most text has no link.
+  private var tap: UITapGestureRecognizer?
   private var needsTextUpdate = true
 
   var runs: [MarkdownTextRun] = [] { didSet { needsTextUpdate = true } }
@@ -120,7 +207,12 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
   var accessibilityText: String = "" { didSet { updateAccessibility() } }
   var onLinkPress: (any Callback<(Double), Void>)? {
     didSet {
-      tap.isEnabled = onLinkPress != nil
+      if onLinkPress != nil, tap == nil {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+        view.addGestureRecognizer(tap)
+        self.tap = tap
+      }
+      tap?.isEnabled = onLinkPress != nil
       updateAccessibility()
     }
   }
@@ -143,9 +235,6 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
       if heightMode == NLMeasureExactly { measuredHeight = height } else if heightMode == NLMeasureAtMost { measuredHeight = min(measuredHeight, height) }
       return NLSize(width: measuredWidth, height: measuredHeight)
     }
-    tap.isEnabled = false
-    tap.addTarget(self, action: #selector(handleTap(_:)))
-    view.addGestureRecognizer(tap)
   }
 
   @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
@@ -153,7 +242,7 @@ final class HybridMarkdownTextView: HybridMarkdownTextViewSpec {
     var point = recognizer.location(in: view)
     point.x -= view.insets.left
     point.y -= view.insets.top
-    _ = layout.measure(width: view.textWidth)
+    layout.prepareToDraw(width: view.textWidth)
     // A finger is wider than a short link such as a footnote number, so a tap
     // next to a link counts: the point first, then the points around it.
     for offset in Self.tapOffsets {

@@ -1,3 +1,4 @@
+"use no memo";
 import { useRef, useCallback, useState, useEffect, useMemo } from "react";
 import { createMarkdownSession, type MarkdownSession } from "./MarkdownSession";
 import {

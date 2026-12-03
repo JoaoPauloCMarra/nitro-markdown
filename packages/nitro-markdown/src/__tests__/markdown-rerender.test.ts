@@ -202,5 +202,109 @@ describe("Markdown re-render stability", () => {
       act(() => renderer!.unmount());
     }
   });
+
+  it.each([
+    ["with custom renderers", true],
+    ["on the default path", false],
+  ])("renders only the new block when the text grows, %s", (_name, custom) => {
+    const rendered: string[] = [];
+    // A paragraph renderer sees each paragraph that renders. It keeps its
+    // identity, as renderers in real code do.
+    const renderers = {
+      paragraph: ({ node }: { node: MarkdownNode }) => {
+        rendered.push(node.children?.[0]?.content ?? "");
+        return undefined;
+      },
+    };
+    const render = (children: string) =>
+      createElement(Markdown, { children, ...(custom ? { renderers } : {}) });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond."));
+    });
+    const textViews = () => renderer!.root.findAllByType("NitroMarkdownText" as never);
+    const firstRuns = textViews()[0]!.props.runs as unknown;
+    rendered.length = 0;
+    act(() => {
+      renderer!.update(render("First.\n\nSecond.\n\nThird."));
+    });
+
+    try {
+      expect(textViews()).toHaveLength(3);
+      // The first paragraph kept its node, so it kept its runs and did not render again.
+      expect(textViews()[0]!.props.runs).toBe(firstRuns);
+      if (custom) expect(rendered).toEqual(["Third."]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
+  it.each([
+    ["with custom renderers", true],
+    ["on the default path", false],
+  ])("shows an edit in the middle of the text and keeps the other blocks, %s", (_name, custom) => {
+    const renderers = { paragraph: () => undefined };
+    const render = (children: string) =>
+      createElement(Markdown, { children, ...(custom ? { renderers } : {}) });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond.\n\nThird."));
+    });
+    const textViews = () => renderer!.root.findAllByType("NitroMarkdownText" as never);
+    const runsOf = () => textViews().map((view) => view.props.runs as { text: string }[]);
+    const before = runsOf();
+    // The edit keeps the length, so the blocks after it keep their offsets too.
+    act(() => {
+      renderer!.update(render("First.\n\nEdited.\n\nThird."));
+    });
+
+    try {
+      const after = runsOf();
+      expect(after.map((runs) => runs.map((run) => run.text).join(""))).toEqual(["First.", "Edited.", "Third."]);
+      expect(after[0]).toBe(before[0]);
+      expect(after[2]).toBe(before[2]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
+  it("runs afterParse plugins on every block when the text grows", () => {
+    const seen: string[] = [];
+    // The plugin writes the block count into the title of each block. Every
+    // block must show the new count after the text grows.
+    const plugins = [
+      {
+        name: "count",
+        afterParse: (ast: MarkdownNode) => ({
+          ...ast,
+          children: ast.children?.map((child) => ({ ...child, title: String(ast.children?.length) })),
+        }),
+      },
+    ];
+    const renderers = {
+      paragraph: ({ node }: { node: MarkdownNode }) => {
+        seen.push(`${node.children?.[0]?.content ?? ""} ${node.title}`);
+        return undefined;
+      },
+    };
+    const render = (children: string) => createElement(Markdown, { children, plugins, renderers });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond."));
+    });
+    seen.length = 0;
+    act(() => {
+      renderer!.update(render("First.\n\nSecond.\n\nThird."));
+    });
+
+    try {
+      expect(seen).toEqual(["First. 3", "Second. 3", "Third. 3"]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
 });
 
