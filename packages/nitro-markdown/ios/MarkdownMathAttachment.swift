@@ -28,31 +28,57 @@ final class MarkdownMathAttachment: NSTextAttachment {
   required init?(coder: NSCoder) { nil }
 
   // The formula's baseline sits on the text baseline. A formula wider than the
-  // line scales down to fit it; it never scales up.
+  // line scales down to fit it; it never scales up. The bounds are whole device
+  // pixels, so the bitmap is not scaled when the text draws it.
   override func attachmentBounds(
     for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect,
     glyphPosition position: CGPoint, characterIndex charIndex: Int
   ) -> CGRect {
-    let width = renderer.width
-    let scale = width > lineFrag.width && lineFrag.width > 0 ? lineFrag.width / width : 1
-    return CGRect(
-      x: 0, y: -depth * scale, width: width * scale, height: (renderer.height + depth) * scale)
+    let line = Self.pixels(lineFrag.width, .down)
+    let fit = line > 0 ? fit(in: line) : 1
+    let ascent = Self.pixels(renderer.height * fit), descent = Self.pixels(depth * fit)
+    return CGRect(x: 0, y: -descent, width: Self.pixels(renderer.width * fit), height: ascent + descent)
   }
 
   override func image(
     forBounds imageBounds: CGRect, textContainer: NSTextContainer?, characterIndex charIndex: Int
   ) -> UIImage? {
     let size = imageBounds.size
-    guard size.width > 0, size.height > 0, renderer.totalHeight > 0 else { return nil }
+    guard size.width > 0, size.height > 0, renderer.width > 0, renderer.totalHeight > 0 else { return nil }
     let key = "\(size.width)x\(size.height)|\(imageKey)" as NSString
     if let image = Self.images.object(forKey: key) { return image }
-    let scale = size.height / (renderer.height + depth)
-    let image = UIGraphicsImageRenderer(size: size).image { context in
-      context.cgContext.scaleBy(x: scale, y: scale)
+    // The bounds come from the same rule, so this is the scale they used.
+    let fit = fit(in: size.width)
+    let format = UIGraphicsImageRendererFormat.preferred()
+    format.scale = Self.pixelScale
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+      // The baseline sits at the ascent of the bounds.
+      context.cgContext.translateBy(x: 0, y: Self.pixels(renderer.height * fit) - renderer.height * fit)
+      context.cgContext.scaleBy(x: fit, y: fit)
       renderer.draw(in: context.cgContext)
     }
     Self.images.setObject(image, forKey: key)
     return image
+  }
+
+  /// The scale that fits the formula in `width` points. A formula that is
+  /// wider by less than the tolerance keeps its size, so a width rounded to
+  /// whole pixels does not scale it.
+  private func fit(in width: CGFloat) -> CGFloat {
+    (renderer.width - width) * Self.pixelScale > Self.pixelTolerance ? width / renderer.width : 1
+  }
+
+  /// Device pixels per point, for the bounds and the bitmap of every formula.
+  static let pixelScale = UIGraphicsImageRendererFormat.preferred().scale
+
+  /// A length this near a whole device pixel counts as whole.
+  private static let pixelTolerance: CGFloat = 0.001
+
+  /// Rounds a length in points to whole device pixels. A length that is
+  /// already whole within the tolerance does not move one more pixel.
+  private static func pixels(_ points: CGFloat, _ rule: FloatingPointRoundingRule = .up) -> CGFloat {
+    let margin = rule == .down ? pixelTolerance : -pixelTolerance
+    return (points * pixelScale + margin).rounded(rule) / pixelScale
   }
 
   /// A formula larger than this in points shows as its source. A wide formula

@@ -6,13 +6,13 @@
 
 Native Markdown parsing and rendering for [NitroUI](https://nitro-ui.com) apps on iOS and Android.
 
-<p>
-  <img src="docs/assets/example-index.png" alt="The index of the example app, with its eight demos" width="260" />
-  <img src="docs/assets/example-document.png" alt="A Markdown document in the dark theme" width="260" />
-  <img src="docs/assets/example-stream.png" alt="A streamed document that follows its end" width="260" />
+<p align="center">
+  <img src="docs/assets/ios-index.png" alt="The index of the example app on an iPhone 17e, with its eight demos" width="300" />
+  &nbsp;&nbsp;
+  <img src="docs/assets/android-index.png" alt="The index of the example app on a Galaxy S24 Ultra" width="300" />
 </p>
 
-The pictures show the example app in `apps/example` on an iPhone.
+<p align="center"><sub>The example app in <code>apps/example</code>, Release builds on an iPhone 17e (left) and a Galaxy S24 Ultra (right).</sub></p>
 
 A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the AST. Each paragraph, heading and table cell draws as one native text view: TextKit on iOS, `TextView` on Android.
 
@@ -24,12 +24,13 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 - **Themes, per-node styles and custom block renderers.**
 - **Large documents** render in a native `List`.
 
-> Status: `0.1.x` targets NitroUI `0.2.1`, which is pre-1.0. Expect breaking changes on minor versions.
+> Status: `0.1.x` targets NitroUI `0.3.x`, which is pre-1.0. Expect breaking changes on minor versions.
 
 ## Contents
 
 - [Install](#install)
 - [Quick start](#quick-start)
+- [Performance](#performance)
 - [Streaming](#streaming)
 - [Headless parsing](#headless-parsing)
 - [Parser options](#parser-options)
@@ -51,9 +52,11 @@ bun add nitro-markdown
 
 Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
 
+NitroUI, `nitro-core` and React are peer dependencies. The package uses the copies in your app, so the app keeps one NitroUI runtime.
+
 | Requirement | Version |
 | --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.1` |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.3.x` |
 | `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
 | `react` | `19.3.0` |
 | Platforms | iOS and Android. Web is not supported. |
@@ -88,6 +91,70 @@ The props you will use most:
 | `virtualize` | Render the blocks in a native `List`. |
 
 All props are in the [API reference](docs/api.md#markdown).
+
+## Performance
+
+The Bench screen of the example app times the render path on a device. Each case mounts the document on an empty screen 20 times and appends one paragraph after each mount. The numbers come from Release builds.
+
+| iPhone 17e | Galaxy S24 Ultra |
+| :---: | :---: |
+| <img src="docs/assets/ios-bench-doc.png" alt="Bench results for the doc case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-doc.png" alt="Bench results for the doc case on a Galaxy S24 Ultra" width="360" /> |
+
+| Case | Document |
+| --- | --- |
+| doc | The sample document: 6,542 characters of headings, lists, tables, code, images and formulas. |
+| math | 100 formulas in 4,292 characters: 40 paragraphs with 2 inline formulas each, and 20 display formulas. |
+| math&nbsp;off | The same text with `math: false`, so the formulas show as TeX source. |
+| edge | The 10 pages of the Edge demo that use the default parser options: 6,976 characters. |
+
+Each cell is `commit / frame` in milliseconds. Both times start at the frame callback that starts the mount or the append:
+
+- **commit**: until React commits and the native views exist.
+- **frame**: until the first frame callback after the commit.
+- **first** is the first mount. **p50** and **p90** are over the other 19 mounts, and over the 20 appends.
+- **parse**: the mean time of one `parseMarkdownWithOptions` call on the document.
+
+**iPhone 17e**, iOS 27.2.1, 60 Hz:
+
+| Case | Mount first | Mount p50 | Mount p90 | Append p50 | Append p90 | Parse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| doc | 62.0 / 83.5 | 26.9 / 33.6 | 28.6 / 37.1 | 1.5 / 16.7 | 1.6 / 16.8 | 1.34 |
+| math | 37.0 / 83.4 | 28.2 / 34.1 | 29.8 / 36.8 | 3.2 / 16.7 | 3.6 / 16.8 | 0.54 |
+| math off | 25.3 / 33.3 | 25.7 / 33.4 | 27.1 / 33.4 | 2.7 / 16.7 | 3.2 / 16.7 | 0.27 |
+| edge | 71.5 / 83.4 | 28.5 / 50.0 | 29.6 / 50.1 | 1.6 / 16.7 | 1.7 / 16.7 | 1.07 |
+
+**Galaxy S24 Ultra**, Android 17, 120 Hz:
+
+| Case | Mount first | Mount p50 | Mount p90 | Append p50 | Append p90 | Parse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| doc | 191.1 / 192.7 | 41.7 / 41.8 | 51.7 / 51.8 | 14.3 / 16.7 | 17.9 / 25.1 | 1.20 |
+| math | 95.7 / 96.3 | 32.1 / 33.6 | 37.0 / 37.3 | 12.9 / 16.5 | 16.4 / 16.9 | 0.37 |
+| math off | 30.8 / 31.0 | 31.1 / 33.2 | 36.6 / 36.9 | 11.2 / 12.4 | 16.8 / 20.4 | 0.20 |
+| edge | 146.9 / 147.6 | 72.8 / 73.0 | 79.3 / 79.5 | 16.0 / 19.0 | 18.2 / 22.0 | 1.52 |
+
+- Without `astTransform`, `afterParse` plugins or `freezeAst`, an append renders only the new paragraph. The other blocks keep their native views.
+- On iOS, Core Animation draws the text after the frame callback, so the draw time is in neither column.
+- The example app hides the moving shapes of its background during a run.
+- On the Galaxy S24 Ultra the times change from run to run. A second doc run gave a mount p50 of 37.9 / 39.7 and an append p50 of 10.3 / 15.2.
+
+<details>
+<summary>Screenshots of the math, math off and edge cases</summary>
+
+| iPhone 17e | Galaxy S24 Ultra |
+| :---: | :---: |
+| <img src="docs/assets/ios-bench-math.png" alt="Bench results for the math case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-math.png" alt="Bench results for the math case on a Galaxy S24 Ultra" width="360" /> |
+| <img src="docs/assets/ios-bench-math-off.png" alt="Bench results for the math off case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-math-off.png" alt="Bench results for the math off case on a Galaxy S24 Ultra" width="360" /> |
+| <img src="docs/assets/ios-bench-edge.png" alt="Bench results for the edge case on an iPhone 17e" width="360" /> | <img src="docs/assets/android-bench-edge.png" alt="Bench results for the edge case on a Galaxy S24 Ultra" width="360" /> |
+
+</details>
+
+To measure a change, run a Release build and open Bench:
+
+```bash
+bun run example:android --device <adb-serial> --release
+```
+
+`bun run example:ios --device <UDID> --release` runs on a simulator only. For an iPhone, build the `NitroUI` scheme of `apps/example/ios/NitroUI.xcodeproj` in the Release configuration with your signing team.
 
 ## Streaming
 

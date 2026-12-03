@@ -1,7 +1,8 @@
+const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const reactHooks = require("eslint-plugin-react-hooks");
 
-module.exports = tseslint.config(
+module.exports = defineConfig(
   {
     ignores: [
       "**/node_modules/**",
@@ -12,7 +13,7 @@ module.exports = tseslint.config(
       "**/android/**",
     ],
   },
-  ...tseslint.configs.recommended,
+  tseslint.configs.recommended,
   {
     files: ["packages/nitro-markdown/src/**/*.{ts,tsx}", "apps/example/src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },

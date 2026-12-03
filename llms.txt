@@ -4,7 +4,7 @@
 
 Facts to know before you write code with this package:
 
-- It is for NitroUI (`nitro-ui-renderer` 0.2.1), not React Native. Views take `layout` (Yoga) and `style` props, not a React Native `style` object.
+- It is for NitroUI (`nitro-ui-renderer` 0.3.x), not React Native. Views take `layout` (Yoga) and `style` props, not a React Native `style` object.
 - Entry points: `nitro-markdown` (components, hooks, themes, parser) and `nitro-markdown/headless` (parser and AST types only). Both need the native module. Neither runs on Node.js or on the web.
 - `<Markdown>` takes the Markdown string as `children`. Features are off until an option turns them on: `options={{ gfm: true, math: true, html: true, footnotes: true }}`.
 - For streamed text use `useMarkdownSession()` and `<MarkdownStream session={session} streaming />`. Append with `session.getSession().append(token)`. Do not set a growing string as `children` of `<Markdown>` on every token.

@@ -1,3 +1,4 @@
+"use no memo";
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import {
   List,
@@ -347,6 +348,9 @@ export const Markdown: FC<MarkdownProps> = ({
 
   const parseAstCacheRef = useRef<Map<string, ParseAstCacheEntry> | null>(null);
   const validatedSourceAstRef = useRef<MarkdownNode | null>(null);
+  // The last AST from the parser. The next parse keeps its unchanged nodes, so
+  // a block whose node stays does not render again when the text grows.
+  const previousParsedAstRef = useRef<MarkdownNode | null>(null);
   const internalAstClonesRef = useRef<InternalAstCloneCache>(new WeakMap());
   const cacheStatsRef = useRef({ hits: 0, misses: 0, evictions: 0 });
   if (parseAstCacheRef.current === null) {
@@ -414,6 +418,18 @@ export const Markdown: FC<MarkdownProps> = ({
               !canUseRenderFastPath,
             )
           : parseWithNativeParser(markdownToParse, parserOptions);
+      // With a transform, an afterParse plugin or a frozen AST, the result
+      // below is a new copy, so there are no nodes to keep.
+      if (!safeSourceAst && !hasAstTransforms && parserOptions?.freezeAst !== true) {
+        const previousParsedAst = previousParsedAstRef.current;
+        if (previousParsedAst) parsedAst = reuseStableAstNodes(previousParsedAst, parsedAst);
+        // A render that React drops can still leave its AST here. That costs at
+        // most some blocks that render again: reuse compares the content of
+        // each node, so it never keeps a wrong one.
+        previousParsedAstRef.current = parsedAst;
+      } else {
+        previousParsedAstRef.current = null;
+      }
       parsedAst = applyAfterParsePlugins(
         parsedAst,
         sortedPlugins,

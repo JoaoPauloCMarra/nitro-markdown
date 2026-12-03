@@ -231,6 +231,7 @@ async function validatePackedFiles() {
     "android/nitro-ui.cmake",
     "android/src/main/java/com/margelo/nitro/markdown/HybridMarkdownTextView.kt",
     "ios/HybridMarkdownTextView.swift",
+    "ios/MarkdownLazyDisplay.swift",
     "cpp/bindings/HybridMarkdownSession.cpp",
     "cpp/bindings/HybridMarkdownSession.hpp",
     "cpp/core/NitroMD4CParser.cpp",

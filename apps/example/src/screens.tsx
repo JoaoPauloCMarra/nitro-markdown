@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Text, View } from 'nitro-ui-renderer'
 import {
   FOOTNOTE_HREF_PREFIX,
@@ -15,7 +15,7 @@ import {
 } from 'nitro-markdown'
 import { ALL_EDGE_CASES, EDGE_PLUGINS, EDGE_SECTIONS } from './edge-cases'
 import { COMPLEX_MARKDOWN, CUSTOM_RENDER_COMPONENTS, EDGE_CASE_MARKDOWN } from './markdown-test-data'
-import { Button, Controls, Hint, PillRow, Screen, Status, Type, palette } from './ui'
+import { Button, Controls, Glass, Hint, HoldBackdrop, Label, PillRow, Screen, Status, Type, palette } from './ui'
 
 const PARSER_OPTIONS = { gfm: true, math: true } as const
 // The app has a dark indigo ground, so every document uses the dark theme.
@@ -103,34 +103,35 @@ export function StylesScreen() {
       <Markdown theme={THEME} styles={STYLE_OVERRIDES} highlightCode>
         {STYLES_DOC}
       </Markdown>
-      <View layout={{ marginTop: 24, padding: 16 }} style={{ background: '#ffffff', cornerRadius: 12 }}>
+      {/* The light theme needs a light ground, so this pane is nearly opaque. */}
+      <View layout={{ marginTop: 24, padding: 16, borderWidth: 1 }} style={{ background: 'rgba(255, 255, 255, 0.94)', borderColor: 'rgba(255, 255, 255, 0.6)', cornerRadius: 22 }}>
         <Markdown options={PARSER_OPTIONS} highlightCode>{LIGHT_DOC}</Markdown>
       </View>
-      <View layout={{ marginTop: 24, padding: 12 }} style={{ background: palette.periwinkle, cornerRadius: 12 }}>
+      <Glass tint="light" layout={{ marginTop: 24, padding: 14 }}>
         <Markdown stylingStrategy="minimal">{'## Minimal strategy\n\nNo spacing, **system** colors.'}</Markdown>
-      </View>
+      </Glass>
     </Screen>
   )
 }
 
 const CUSTOM_RENDERERS: CustomRenderers = {
   heading: ({ children, level }) => (
-    <View layout={{ marginVertical: 8, padding: 12, gap: 4 }} style={{ background: palette.navy, cornerRadius: 12 }}>
+    <Glass cornerRadius={16} layout={{ marginVertical: 8, padding: 12, gap: 4 }}>
       <Type size={11} weight={500} color={palette.muted} mono>{`H${level}`}</Type>
       {children}
-    </View>
+    </Glass>
   ),
   blockquote: ({ children }) => (
-    <View layout={{ marginVertical: 8, padding: 12, gap: 4, borderWidth: 1 }} style={{ borderColor: palette.iris, cornerRadius: 12 }}>
+    <Glass tint="royal" cornerRadius={16} layout={{ marginVertical: 8, padding: 12, gap: 4 }}>
       <Type size={11} weight={500} color={palette.periwinkle} mono>INFO</Type>
       {children}
-    </View>
+    </Glass>
   ),
   image: ({ alt, url }) => (
-    <View layout={{ marginVertical: 8, padding: 12, gap: 4 }} style={{ background: palette.navy, cornerRadius: 12 }}>
+    <Glass cornerRadius={16} layout={{ marginVertical: 8, padding: 12, gap: 4 }}>
       <Text color={palette.text} fontWeight="bold">{alt ?? 'image'}</Text>
       <Text color={palette.muted} fontSize={12} numberOfLines={1}>{url}</Text>
-    </View>
+    </Glass>
   ),
   horizontal_rule: () => <View layout={{ height: 4, marginVertical: 12 }} style={{ background: palette.iris, cornerRadius: 2 }} />,
 }
@@ -140,7 +141,7 @@ export function CustomScreen() {
     <Screen
       header={
         <Controls>
-          <Status>renderers heading, blockquote, image, horizontal_rule</Status>
+          <Status>custom heading, blockquote, image, horizontal_rule</Status>
         </Controls>
       }
     >
@@ -345,18 +346,31 @@ function StreamPanel({ chunks, options = PARSER_OPTIONS }: { chunks: readonly st
   )
 }
 
-// Reports at the frame after each commit, so the time holds native layout too:
-// on Android the layout pass runs after the commit returns.
-function RenderProbe({ onCommit, children }: { onCommit: () => void; children: ReactNode }) {
+// Reports each step two times. At the layout effect, JS is done and the
+// native views exist. At the next frame, native layout ran too: on Android
+// the layout pass runs after the commit returns. One report per step: another
+// render of the screen in the same step must not move the times.
+function RenderProbe({
+  step,
+  onCommit,
+  onFrame,
+  children,
+}: {
+  step: BenchState
+  onCommit: () => void
+  onFrame: () => void
+  children: ReactNode
+}) {
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(onCommit)
+    onCommit()
+    const frame = requestAnimationFrame(onFrame)
     return () => cancelAnimationFrame(frame)
-  })
+  }, [step, onCommit, onFrame])
   return <>{children}</>
 }
 
 const PARSE_RUNS = 20
-const RENDER_RUNS = 10
+const RENDER_RUNS = 20
 
 // 40 paragraphs with 2 inline formulas each, and 20 display formulas.
 const MATH_BENCH_DOC = Array.from(
@@ -377,65 +391,153 @@ const BENCH_CASES = {
 
 type BenchCase = keyof typeof BENCH_CASES
 
-/** One bench: mount the document, then append a paragraph, `RENDER_RUNS` times. */
+/** The two times of one step: to the commit, and to the frame after it. */
+type BenchSample = { commit: number; frame: number }
+type BenchRow = BenchSample & { label: string }
+type BenchResult = { id: BenchCase; parseMs: number; rows: readonly BenchRow[] }
+
+type BenchStep = 'clear' | 'mount' | 'append'
+
+/**
+ * One bench, `RENDER_RUNS` times: an empty screen, the document, then one more
+ * paragraph. The empty step keeps the removal of the last document out of the
+ * mount time. After each step the screen waits one more frame (`settle`): on
+ * iOS a step draws after its frame callback, and that drawing must not count
+ * in the next step.
+ */
 type BenchState =
   | { kind: 'idle' }
-  | { kind: 'mount'; id: BenchCase; run: number }
-  | { kind: 'append'; id: BenchCase; run: number }
+  | { kind: BenchStep; id: BenchCase; run: number }
+  | { kind: 'settle'; id: BenchCase; run: number; after: BenchStep }
+  | { kind: 'done'; result: BenchResult }
 
-const quantile = (values: number[], q: number) => {
+const quantile = (values: readonly number[], q: number) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
 }
 
+const quantileRow = (label: string, samples: readonly BenchSample[], q: number): BenchRow => ({
+  label,
+  commit: quantile(samples.map((sample) => sample.commit), q),
+  frame: quantile(samples.map((sample) => sample.frame), q),
+})
+
+const benchResult = (
+  id: BenchCase,
+  { parseMs, mount, append }: { parseMs: number; mount: readonly BenchSample[]; append: readonly BenchSample[] },
+): BenchResult => ({
+  id,
+  parseMs,
+  rows: [
+    { label: 'mount first', ...(mount[0] ?? { commit: 0, frame: 0 }) },
+    quantileRow('mount p50', mount.slice(1), 0.5),
+    quantileRow('mount p90', mount.slice(1), 0.9),
+    quantileRow('append p50', append, 0.5),
+    quantileRow('append p90', append, 0.9),
+  ],
+})
+
+const benchStatus = (state: BenchState) => {
+  if (state.kind === 'idle') return 'idle'
+  if (state.kind === 'done') return `${state.result.id} done`
+  // One text for the whole run: a label that changes per run would count in the times.
+  return `${state.id} running`
+}
+
+const BENCH_COLUMN = { width: 76 } as const
+
+function BenchCells({ label, commit, frame }: { label: string; commit: string; frame: string }) {
+  return (
+    <View layout={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+      <Label layout={{ flex: 1 }}>{label}</Label>
+      <Text color={palette.text} fontSize={14} fontWeight="semibold" textAlign="end" layout={BENCH_COLUMN}>{commit}</Text>
+      <Text color={palette.text} fontSize={14} fontWeight="semibold" textAlign="end" layout={BENCH_COLUMN}>{frame}</Text>
+    </View>
+  )
+}
+
+function BenchTable({ result }: { result: BenchResult }) {
+  return (
+    <View layout={{ gap: 6 }}>
+      <BenchCells label={`${RENDER_RUNS} runs, ms`} commit="commit" frame="frame" />
+      {result.rows.map((row) => (
+        <BenchCells key={row.label} label={row.label} commit={row.commit.toFixed(1)} frame={row.frame.toFixed(1)} />
+      ))}
+      <BenchCells label="parse" commit={result.parseMs.toFixed(2)} frame="" />
+    </View>
+  )
+}
+
 export function BenchScreen() {
   const [state, setState] = useState<BenchState>({ kind: 'idle' })
-  // One status row per line: a label, a space, then the value.
-  const [summary, setSummary] = useState<readonly string[]>(['bench idle'])
   const startRef = useRef(0)
-  const samples = useRef({ parseMs: 0, mount: [] as number[], append: [] as number[] })
+  const commitRef = useRef(0)
+  const samples = useRef({ parseMs: 0, mount: [] as BenchSample[], append: [] as BenchSample[] })
 
   const run = useCallback((id: BenchCase) => {
     const { doc, math } = BENCH_CASES[id]
     const t0 = performance.now()
     for (let i = 0; i < PARSE_RUNS; i += 1) parseMarkdownWithOptions(doc, { gfm: true, math, sourceOffsets: false })
     samples.current = { parseMs: (performance.now() - t0) / PARSE_RUNS, mount: [], append: [] }
-    setSummary([`bench ${id} running`])
-    startRef.current = performance.now()
-    setState({ kind: 'mount', id, run: 0 })
+    setState({ kind: 'clear', id, run: 0 })
   }, [])
 
-  // Each commit ends one timed step and starts the next one.
   const onCommit = useCallback(() => {
-    if (state.kind === 'idle') return
-    const elapsed = performance.now() - startRef.current
+    commitRef.current = performance.now() - startRef.current
+  }, [])
+
+  // A frame ends a step and starts its settle frame, or ends a settle frame and
+  // starts the next step.
+  const onFrame = useCallback(() => {
+    if (state.kind === 'idle' || state.kind === 'done') return
+    const now = performance.now()
+    const sample = { commit: commitRef.current, frame: now - startRef.current }
+    startRef.current = now
+    const { id, run } = state
     const { mount, append } = samples.current
-    if (state.kind === 'mount') {
-      mount.push(elapsed)
-      startRef.current = performance.now()
-      setState({ kind: 'append', id: state.id, run: state.run })
-      return
+    switch (state.kind) {
+      case 'clear':
+        setState({ kind: 'settle', id, run, after: 'clear' })
+        return
+      case 'mount':
+        mount.push(sample)
+        setState({ kind: 'settle', id, run, after: 'mount' })
+        return
+      case 'append':
+        append.push(sample)
+        setState({ kind: 'settle', id, run, after: 'append' })
+        return
+      case 'settle':
+        switch (state.after) {
+          case 'clear':
+            setState({ kind: 'mount', id, run })
+            return
+          case 'mount':
+            setState({ kind: 'append', id, run })
+            return
+          case 'append':
+            setState(
+              run + 1 < RENDER_RUNS
+                ? { kind: 'clear', id, run: run + 1 }
+                : { kind: 'done', result: benchResult(id, samples.current) },
+            )
+            return
+          default:
+            return state.after satisfies never
+        }
     }
-    append.push(elapsed)
-    if (state.run + 1 < RENDER_RUNS) {
-      startRef.current = performance.now()
-      setState({ kind: 'mount', id: state.id, run: state.run + 1 })
-      return
-    }
-    const ms = (value: number) => `${value.toFixed(1)} ms`
-    setSummary([
-      `bench ${state.id} done`,
-      `parse ${samples.current.parseMs.toFixed(2)} ms`,
-      `mount_cold ${ms(mount[0] ?? 0)}`,
-      `mount_p50 ${ms(quantile(mount.slice(1), 0.5))}`,
-      `mount_p90 ${ms(quantile(mount.slice(1), 0.9))}`,
-      `append_p50 ${ms(quantile(append, 0.5))}`,
-      `append_p90 ${ms(quantile(append, 0.9))}`,
-    ])
-    setState({ kind: 'idle' })
   }, [state])
 
-  const active = state.kind === 'idle' ? null : BENCH_CASES[state.id]
+  const running = state.kind === 'idle' || state.kind === 'done' ? null : state
+  const active = running ? BENCH_CASES[running.id] : null
+  // A settle frame keeps what its step showed.
+  const shown = running?.kind === 'settle' ? running.after : running?.kind
+  const holdBackdrop = useContext(HoldBackdrop)
+  const isRunning = running !== null
+  useEffect(() => {
+    holdBackdrop(isRunning)
+    return () => holdBackdrop(false)
+  }, [holdBackdrop, isRunning])
   return (
     <Screen
       header={
@@ -445,23 +547,24 @@ export function BenchScreen() {
               <Button key={id} title={`Bench ${id}`} onPress={() => run(id)} />
             ))}
           </PillRow>
-          <View layout={{ gap: 6 }}>
-            {summary.map((line) => (
-              <Status key={line}>{line}</Status>
-            ))}
-          </View>
+          <Status>{`bench ${benchStatus(state)}`}</Status>
+          {state.kind === 'done' ? <BenchTable result={state.result} /> : null}
         </Controls>
       }
     >
-      {active && state.kind !== 'idle' ? (
-        // A new key per run mounts the document from nothing.
-        <RenderProbe key={state.run} onCommit={onCommit}>
-          <Markdown theme={THEME} options={{ gfm: true, math: active.math }}>
-            {state.kind === 'mount' ? active.doc : `${active.doc}\n\nOne more paragraph appended.`}
-          </Markdown>
+      {running && active ? (
+        <RenderProbe step={running} onCommit={onCommit} onFrame={onFrame}>
+          {shown === 'clear' ? null : (
+            // A new key per run mounts the document from nothing.
+            <Markdown key={running.run} theme={THEME} options={{ gfm: true, math: active.math }}>
+              {shown === 'mount' ? active.doc : `${active.doc}\n\nOne more paragraph appended.`}
+            </Markdown>
+          )}
         </RenderProbe>
       ) : (
-        <Hint>Pick a case. It mounts the document 10 times and appends a paragraph each time, then shows the times to the next frame.</Hint>
+        <Hint>
+          {`Pick a case. Each of the ${RENDER_RUNS} runs mounts the document on an empty screen, then appends a paragraph. Commit is the time until the views exist. Frame is the time until the next frame, so it moves in steps of one frame. The shapes of the background are hidden during a run.`}
+        </Hint>
       )}
     </Screen>
   )
@@ -472,7 +575,7 @@ export function VirtualizedScreen() {
   return (
     <View layout={{ flex: 1 }}>
       <Controls>
-        <Status>virtualized List document</Status>
+        <Status>list virtualized document</Status>
       </Controls>
       <View layout={{ flex: 1, paddingHorizontal: 16 }}>
         <Markdown theme={THEME} virtualize options={PARSER_OPTIONS}>{doc}</Markdown>

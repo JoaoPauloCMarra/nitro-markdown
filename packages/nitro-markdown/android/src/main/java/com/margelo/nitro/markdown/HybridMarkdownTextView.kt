@@ -18,6 +18,7 @@ import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.widget.TextView
 import com.margelo.nitro.core.Callback
@@ -134,9 +135,9 @@ private constructor(
     // LEFT and RIGHT are edges of the view. START and END follow the direction of each
     // paragraph, so a right-aligned Arabic paragraph would draw at the left edge.
     label.gravity = when (textAlign) {
-      MarkdownTextAlign.LEFT -> android.view.Gravity.LEFT
-      MarkdownTextAlign.CENTER -> android.view.Gravity.CENTER_HORIZONTAL
-      MarkdownTextAlign.RIGHT -> android.view.Gravity.RIGHT
+      MarkdownTextAlign.LEFT -> Gravity.LEFT
+      MarkdownTextAlign.CENTER -> Gravity.CENTER_HORIZONTAL
+      MarkdownTextAlign.RIGHT -> Gravity.RIGHT
     }
     // TextView line spacing skips the last line, so a span sets every line.
     if (lineHeight.isFinite() && lineHeight > 0 && builder.isNotEmpty()) {
@@ -287,25 +288,34 @@ private fun typeface(run: MarkdownTextRun): Typeface {
 }
 
 /**
- * Tells its formulas the line width before each text layout. Every measure goes
- * through here: the layout engine's callback and NitroUI's own view pass.
+ * Tells its formulas the line width before each text layout, and keeps the lines of the layout
+ * engine's measure. Every measure goes through here: the layout engine's callback and NitroUI's
+ * own view pass.
  */
 private class MarkdownLabel(context: Context, private val mathLine: MathLineWidth) : TextView(context) {
+  /** The text width in pixels of the layout engine's last measure, 0 while it measures. */
+  var engineWidth = 0
+
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    val mode = MeasureSpec.getMode(widthMeasureSpec)
+    val size = MeasureSpec.getSize(widthMeasureSpec)
     // NitroUI measures a view at its current frame before the first frame is
     // set: width 0. TextView would then put one character on each line, which
     // takes 26 s for 100,000 characters.
-    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
-      MeasureSpec.getSize(widthMeasureSpec) == 0
-    ) {
+    if (mode != MeasureSpec.UNSPECIFIED && size == 0) {
       setMeasuredDimension(0, 0)
       return
     }
+    // The layout engine rounds each edge of a frame to whole pixels, so a frame can hold 1 px
+    // less text width than the engine measured. TextView would then move a word to a line
+    // below the frame. Keep the measured width, as iOS keeps the measured layout within 1 pt.
+    val padding = compoundPaddingLeft + compoundPaddingRight
+    val keep = mode == MeasureSpec.EXACTLY && engineWidth - (size - padding) == 1
+    val spec = if (keep) MeasureSpec.makeMeasureSpec(engineWidth + padding, MeasureSpec.EXACTLY) else widthMeasureSpec
     // A measure with no width limit keeps the last line width: the layout engine
     // asks both ways in one pass, and a formula must not rescale each time.
-    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-      val available = (MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight)
-        .coerceAtLeast(1)
+    if (mode != MeasureSpec.UNSPECIFIED) {
+      val available = (MeasureSpec.getSize(spec) - padding).coerceAtLeast(1)
       if (available != mathLine.available) {
         val narrowest = minOf(available, mathLine.available)
         mathLine.available = available
@@ -314,11 +324,14 @@ private class MarkdownLabel(context: Context, private val mathLine: MathLineWidt
         if (mathLine.widestFormula > narrowest) text = text
       }
     }
-    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    super.onMeasure(spec, heightMeasureSpec)
+    if (keep) setMeasuredDimension(size, measuredHeight)
+    // Right-aligned lines end at the right edge of the kept layout, 1 px past the frame.
+    scrollTo(if (keep && (gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) 1 else 0, scrollY)
   }
 }
 
-private fun measureText(label: TextView): LayoutNode.Measure =
+private fun measureText(label: MarkdownLabel): LayoutNode.Measure =
   LayoutNode.Measure { width, widthMode, height, heightMode ->
     val density = label.resources.displayMetrics.density
     // The layout engine adds padding itself, so measure the text alone.
@@ -327,7 +340,9 @@ private fun measureText(label: TextView): LayoutNode.Measure =
     val right = label.paddingRight
     val bottom = label.paddingBottom
     label.setPadding(0, 0, 0, 0)
+    label.engineWidth = 0
     label.measure(measureSpec(width, widthMode, density), measureSpec(height, heightMode, density))
+    label.engineWidth = label.measuredWidth
     val measuredWidth = label.measuredWidth / density
     val measuredHeight = label.measuredHeight / density
     label.setPadding(left, top, right, bottom)
