@@ -66,6 +66,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - Android: text keeps its lines when the layout makes a `MarkdownTextView` 1 pixel narrower than the text it measured. Before, a word that ended at the right edge moved to a line below the view and was cut off, for example the last word of a short label in a row, or of a line in a chat bubble with a `maxWidth`.
 - A formula larger than 2048 points on iOS or 16384 pixels on Android, and TeX that does not parse, show as source text. Source longer than 2000 characters is cut.
 - Table column widths count a formula as one word of about its drawn symbols.
+- A display formula has space above it (`theme.spacing.m`), so it does not sit against a table above it.
 - Android: a formula wider than its line fits again after the width changes (rotation).
 - The parser decodes entities (`&amp;`, `&#169;`, `&#x1F600;`) in text, link URLs, titles and image alt text. Before, they came through as written. Code is not decoded, and an unknown name stays as written.
 - A table can start on the line after a paragraph, with no blank line between them, when that line has as many cells as the delimiter row. A stream shows such a table row by row, like any other table.

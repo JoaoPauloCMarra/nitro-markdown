@@ -156,6 +156,17 @@ describe("lists", () => {
   });
 });
 
+describe("display math", () => {
+  it("keeps space above a formula that follows a table", async () => {
+    const renderer = await render([
+      { type: "table", children: [] },
+      { type: "math_block", content: "\\frac{a}{b}" },
+    ]);
+    const [formula] = textViews(renderer).filter((view) => runsOf(view).some((run) => run.math === "display"));
+    expect(formula?.props.layout).toEqual(expect.objectContaining({ marginTop: 12, marginBottom: 16 }));
+  });
+});
+
 describe("extensions", () => {
   it("renders the footnote section with a numbered, smaller note", async () => {
     const renderer = await render([
