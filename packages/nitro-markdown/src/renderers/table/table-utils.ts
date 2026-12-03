@@ -123,6 +123,8 @@ const CODE_GLYPH_EM = 0.61;
 const BOLD_GLYPH_SCALE = 1.1;
 /** About 20 glyphs. A longer word breaks, so its column does not take the screen. */
 const MAX_WORD_EM = 12;
+/** White space where a line can break: not the no-break spaces U+00A0, U+2007, U+202F and U+FEFF. */
+const BREAKING_SPACE = /[^\S   ﻿]/;
 
 const glyphsEm = (text: string): number => {
   let em = 0;
@@ -132,10 +134,7 @@ const glyphsEm = (text: string): number => {
   return em;
 };
 
-const hasMath = (node: MarkdownNode): boolean =>
-  node.type === "math_inline" || (node.children?.some(hasMath) ?? false);
-
-/** A formula draws as one piece that cannot wrap; a control word is about one symbol. */
+/** A control word draws as about one symbol. */
 const mathSymbols = (tex: string): number =>
   normalizeInlineMathContent(tex)
     .replace(/\\[a-zA-Z]+/g, "x")
@@ -143,9 +142,12 @@ const mathSymbols = (tex: string): number =>
 
 /**
  * A line break ends a word, a code span draws in the monospaced font, and bold
- * text in wider glyphs. `scale` is how much wider the glyphs of the cell are.
+ * text in wider glyphs. A formula draws as one piece that cannot wrap, and a
+ * line can break before and after it, as at any inline object. `scale` is how
+ * much wider the glyphs of the cell are.
  */
-const longestTextWordEm = (node: MarkdownNode, scale: number): number => {
+const longestWordEm = (node: MarkdownNode | undefined, scale: number): number => {
+  if (!node) return 0;
   let longest = 0;
   let word = 0;
   const endWord = () => {
@@ -157,6 +159,11 @@ const longestTextWordEm = (node: MarkdownNode, scale: number): number => {
       endWord();
       return;
     }
+    if (current.type === "math_inline") {
+      endWord();
+      longest = Math.max(longest, mathSymbols(current.content ?? readTextContent(current)) * MATH_SYMBOL_EM);
+      return;
+    }
     const inCode = code || current.type === "code_inline";
     const inBold = bold || current.type === "bold";
     if (!current.content) {
@@ -164,7 +171,7 @@ const longestTextWordEm = (node: MarkdownNode, scale: number): number => {
       return;
     }
     const glyphScale = inBold ? Math.max(scale, BOLD_GLYPH_SCALE) : scale;
-    for (const [index, part] of current.content.split(/\s/).entries()) {
+    for (const [index, part] of current.content.split(BREAKING_SPACE).entries()) {
       if (index > 0) endWord();
       word += inCode ? part.length * CODE_GLYPH_EM : glyphsEm(part) * glyphScale;
     }
@@ -172,18 +179,6 @@ const longestTextWordEm = (node: MarkdownNode, scale: number): number => {
   visit(node, false, false);
   endWord();
   return Math.min(longest, MAX_WORD_EM);
-};
-
-const longestWordEm = (node: MarkdownNode | undefined, scale: number): number => {
-  if (!node) return 0;
-  if (node.type === "math_inline") {
-    return Math.min(mathSymbols(node.content ?? readTextContent(node)) * MATH_SYMBOL_EM, MAX_WORD_EM);
-  }
-  if (hasMath(node)) {
-    const childScale = node.type === "bold" ? Math.max(scale, BOLD_GLYPH_SCALE) : scale;
-    return Math.max(0, ...(node.children ?? []).map((child) => longestWordEm(child, childScale)));
-  }
-  return longestTextWordEm(node, scale);
 };
 
 /**

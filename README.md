@@ -130,7 +130,7 @@ Each cell is `commit / frame` in milliseconds. Both times start at the frame cal
 | math off | 24.3 / 33.0 | 9.0 / 16.7 | 12.3 / 17.1 | 4.6 / 16.8 | 5.6 / 17.6 | 0.10 |
 | edge | 51.1 / 51.1 | 30.9 / 33.8 | 40.5 / 40.5 | 3.8 / 17.0 | 10.3 / 20.0 | 0.57 |
 
-- An append renders only the new paragraph. The other blocks keep their native views.
+- Without `astTransform`, `afterParse` plugins or `freezeAst`, an append renders only the new paragraph. The other blocks keep their native views.
 - On iOS, Core Animation draws the text after the frame callback, so the draw time is in neither column.
 - The example app hides the moving shapes of its background during a run.
 

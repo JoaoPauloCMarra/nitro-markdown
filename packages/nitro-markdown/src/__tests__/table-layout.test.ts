@@ -46,6 +46,34 @@ describe("estimateWordWidths", () => {
     expect(joined).toBeGreaterThan(alone!);
   });
 
+  it("joins text and the code span next to it also when the cell has a formula", () => {
+    const children: MarkdownNode[] = [
+      { type: "text", content: "x" },
+      { type: "code_inline", content: "illicit" },
+    ];
+    const [joined] = estimateWordWidths([], [[{ type: "table_cell", children }]], 1, 10, 0);
+    const [withMath] = estimateWordWidths(
+      [],
+      [[{ type: "table_cell", children: [...children, { type: "text", content: " and " }, { type: "math_inline", content: "$y$" }] }]],
+      1,
+      10,
+      0,
+    );
+    expect(withMath).toBeCloseTo(joined!);
+  });
+
+  it("keeps words joined by a no-break space on one line", () => {
+    const [spaced, joined, narrow] = estimateWordWidths(
+      [],
+      [[cell("10 km"), cell("10 km"), cell("10 km")]],
+      3,
+      10,
+      0,
+    );
+    expect(joined).toBeGreaterThan(spaced! * 2);
+    expect(narrow).toBeCloseTo(joined!);
+  });
+
   it("adds padding and caps very long words at 12 em", () => {
     const widths = estimateWordWidths([cell("x".repeat(500))], [], 1, 10, 24);
     expect(widths[0]).toBeCloseTo(120 + 24);

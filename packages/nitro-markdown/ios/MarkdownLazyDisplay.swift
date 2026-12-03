@@ -32,47 +32,71 @@ final class MarkdownScrollWatcher {
     max(scroll.bounds.width, scroll.bounds.height)
   }
 
+  /// When the waiting canvases are tested next. Only `handle(_:)` changes it.
+  private enum Test {
+    /// The last test saw `visible`; the content moved by `drift` since.
+    case done(visible: CGRect, drift: CGFloat)
+    /// A test runs after the current layout pass.
+    case queued
+  }
+
+  private enum Event {
+    /// The visible part moved or changed size, or the content size changed by `drift`.
+    case changed(drift: CGFloat)
+    case testDue
+  }
+
+  private weak var scroll: UIScrollView?
   private let waiting = NSHashTable<MarkdownTextCanvas>.weakObjects()
   private var observations: [NSKeyValueObservation] = []
-  /// The visible part at the last check, and how much the content moved since.
-  private var checked = CGRect.null
-  private var contentSize = CGSize.zero
-  private var drift: CGFloat = 0
+  private var test: Test
 
   private init(_ scroll: UIScrollView) {
-    contentSize = scroll.contentSize
+    self.scroll = scroll
+    // A canvas makes the watcher when it finds that it is far, so that was the first test.
+    test = .done(visible: scroll.bounds, drift: 0)
     observations = [
-      scroll.observe(\.contentOffset) { [weak self] scroll, _ in self?.check(scroll) },
-      scroll.observe(\.bounds) { [weak self] scroll, _ in self?.check(scroll) },
-      scroll.observe(\.contentSize) { [weak self] scroll, _ in self?.contentResized(scroll) },
+      scroll.observe(\.contentOffset) { [weak self] _, _ in self?.handle(.changed(drift: 0)) },
+      scroll.observe(\.bounds) { [weak self] _, _ in self?.handle(.changed(drift: 0)) },
+      // Content that grows or shrinks moves the canvases after it, with no scroll.
+      scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] _, change in
+        guard let old = change.oldValue, let new = change.newValue else { return }
+        self?.handle(.changed(drift: abs(new.width - old.width) + abs(new.height - old.height)))
+      },
     ]
   }
 
   func add(_ canvas: MarkdownTextCanvas) { waiting.add(canvas) }
   func remove(_ canvas: MarkdownTextCanvas) { waiting.remove(canvas) }
 
-  /// Content that grows or shrinks moves the canvases after it, with no scroll.
-  private func contentResized(_ scroll: UIScrollView) {
-    let size = scroll.contentSize
-    drift += abs(size.width - contentSize.width) + abs(size.height - contentSize.height)
-    contentSize = size
-    check(scroll)
-  }
-
-  /// A check tests every waiting canvas, so it runs one time per quarter of the
+  /// A test checks every waiting canvas, so it runs one time per quarter of the
   /// margin. A canvas is then drawn before it is on the screen.
-  private func check(_ scroll: UIScrollView) {
-    guard waiting.count > 0 else { return }
-    let visible = scroll.bounds
-    let step = Self.margin(of: scroll) / 4
-    let moved = max(abs(visible.minX - checked.minX), abs(visible.minY - checked.minY), drift)
-    guard checked.isNull || visible.size != checked.size || moved >= step else { return }
-    checked = visible
-    drift = 0
-    // The layout engine sets the frame of a view before the frames of its
-    // children, so the content size changes before the canvases move. The
-    // canvases are tested after the layout pass.
-    DispatchQueue.main.async { [weak self] in self?.askNearCanvases() }
+  private func handle(_ event: Event) {
+    guard let scroll else { return }
+    switch (test, event) {
+    case let (.done(visible, drift), .changed(more)):
+      let now = scroll.bounds
+      let moved = max(abs(now.minX - visible.minX), abs(now.minY - visible.minY), drift + more)
+      guard waiting.count > 0, now.size != visible.size || moved >= Self.margin(of: scroll) / 4 else {
+        test = .done(visible: visible, drift: drift + more)
+        return
+      }
+      test = .queued
+      // NitroUI sets the frame of a view before the frames of its children, so
+      // the content size changes before the canvases move. It sets all frames of
+      // a commit in one task of the main queue, and a List moves its cells in
+      // the same layout pass that changes its content size: the next task sees
+      // the canvases where they end.
+      DispatchQueue.main.async { [weak self] in self?.handle(.testDue) }
+    case (.queued, .changed):
+      // The queued test reads the geometry when it runs.
+      break
+    case (.queued, .testDue):
+      test = .done(visible: scroll.bounds, drift: 0)
+      askNearCanvases()
+    case (.done, .testDue):
+      break
+    }
   }
 
   private func askNearCanvases() {

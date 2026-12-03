@@ -82,9 +82,12 @@ final class MarkdownTextCanvas: UIView {
     /// The layer shows the text, or Core Animation will ask it to draw.
     case shown
     /// Far from the visible part: the layer is empty, and these scroll views
-    /// ask again when they bring the view near.
-    case waiting([MarkdownScrollWatcher])
+    /// ask again when they bring the view near. A scroll view owns its watcher,
+    /// so a view taken out of the scroll view does not keep the watcher.
+    case waiting([WeakWatcher])
   }
+
+  private struct WeakWatcher { weak var watcher: MarkdownScrollWatcher? }
 
   private var displayState = DisplayState.shown
 
@@ -105,14 +108,14 @@ final class MarkdownTextCanvas: UIView {
   /// scroll view asks again. Only the layer decides near or far: in the middle
   /// of a layout pass the geometry can still change.
   func displayRequested() -> Bool {
-    if case .waiting(let watchers) = displayState { watchers.forEach { $0.remove(self) } }
+    if case .waiting(let watchers) = displayState { watchers.forEach { $0.watcher?.remove(self) } }
     guard !isNearVisible() else {
       displayState = .shown
       return true
     }
     let watchers = scrollViews.map(MarkdownScrollWatcher.of)
     watchers.forEach { $0.add(self) }
-    displayState = .waiting(watchers)
+    displayState = .waiting(watchers.map(WeakWatcher.init))
     return false
   }
 

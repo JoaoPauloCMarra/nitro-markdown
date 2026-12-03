@@ -300,6 +300,107 @@ describe("Markdown re-render stability", () => {
     }
   });
 
+  const renderTexts = (renderer: ReactTestRenderer) =>
+    renderer.root
+      .findAllByType("NitroMarkdownText" as never)
+      .map((view) => view.props.runs as { text: string }[]);
+  const joined = (runs: { text: string }[][]) => runs.map((parts) => parts.map((run) => run.text).join(""));
+
+  it("keeps the node of each unchanged block when the text grows, on the default path", () => {
+    const asts: MarkdownNode[] = [];
+    const render = (children: string) =>
+      createElement(Markdown, { children, onParseComplete: (result) => asts.push(result.ast) });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond."));
+    });
+    act(() => {
+      renderer!.update(render("First.\n\nSecond.\n\nThird."));
+    });
+
+    try {
+      const [before, after] = asts;
+      expect(after?.children).toHaveLength(3);
+      expect(after?.children?.[0]).toBe(before?.children?.[0]);
+      expect(after?.children?.[1]).toBe(before?.children?.[1]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
+  it("keeps the other blocks when the last block is deleted", () => {
+    const render = (children: string) => createElement(Markdown, { children });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond.\n\nThird."));
+    });
+    const before = renderTexts(renderer!);
+    act(() => {
+      renderer!.update(render("First.\n\nSecond."));
+    });
+
+    try {
+      const after = renderTexts(renderer!);
+      expect(joined(after)).toEqual(["First.", "Second."]);
+      expect(after[0]).toBe(before[0]);
+      expect(after[1]).toBe(before[1]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
+  it("renders the blocks after an edit again when the edit moves their source offsets", () => {
+    const render = (children: string) => createElement(Markdown, { children, options: { sourceOffsets: true } });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond.\n\nThird."));
+    });
+    const before = renderTexts(renderer!);
+    act(() => {
+      renderer!.update(render("First.\n\nSecond, longer.\n\nThird."));
+    });
+
+    try {
+      const after = renderTexts(renderer!);
+      expect(joined(after)).toEqual(["First.", "Second, longer.", "Third."]);
+      expect(after[0]).toBe(before[0]);
+      // The last block has new offsets, so its node is new and it renders again.
+      expect(after[2]).not.toBe(before[2]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
+  it.each([
+    ["a frozen AST", { options: { freezeAst: true } }],
+    ["astTransform", { astTransform: (ast: MarkdownNode) => ast }],
+  ])("shows every block when the text grows, with %s", (_name, props) => {
+    const asts: MarkdownNode[] = [];
+    const render = (children: string) =>
+      createElement(Markdown, { children, onParseComplete: (result) => asts.push(result.ast), ...props });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nSecond."));
+    });
+    act(() => {
+      renderer!.update(render("First.\n\nSecond.\n\nThird."));
+    });
+
+    try {
+      expect(joined(renderTexts(renderer!))).toEqual(["First.", "Second.", "Third."]);
+      // These paths copy the AST, so no node of the last parse is kept.
+      const [before, after] = asts;
+      expect(after?.children?.[0]).not.toBe(before?.children?.[0]);
+      if ("options" in props) expect(Object.isFrozen(after?.children?.[0])).toBe(true);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
   it("runs afterParse plugins on every block when the text grows", () => {
     const seen: string[] = [];
     // The plugin writes the block count into the title of each block. Every
