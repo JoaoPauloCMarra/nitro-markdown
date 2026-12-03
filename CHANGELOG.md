@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 Releases before `0.1.0` were published as [`react-native-nitro-markdown`](https://github.com/JoaoPauloCMarra/react-native-nitro-markdown/blob/main/CHANGELOG.md). This package continues from `react-native-nitro-markdown` `0.18.0`.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-03
 
 First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, headless API, sessions and streaming are the same as in `react-native-nitro-markdown` `0.18.0`. The renderer is new.
 
