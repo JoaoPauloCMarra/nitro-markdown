@@ -270,6 +270,36 @@ describe("Markdown re-render stability", () => {
     }
   });
 
+  it.each([
+    ["with custom renderers", true],
+    ["on the default path", false],
+  ])("shows a block inserted in the middle and keeps the blocks before it, %s", (_name, custom) => {
+    const renderers = { paragraph: () => undefined };
+    const render = (children: string) =>
+      createElement(Markdown, { children, ...(custom ? { renderers } : {}) });
+
+    let renderer: ReactTestRenderer | undefined;
+    act(() => {
+      renderer = create(render("First.\n\nThird."));
+    });
+    const textViews = () => renderer!.root.findAllByType("NitroMarkdownText" as never);
+    const runsOf = () => textViews().map((view) => view.props.runs as { text: string }[]);
+    const before = runsOf();
+    // Blocks match by position, so the blocks after the insert are compared
+    // with other blocks. They must still show their own text.
+    act(() => {
+      renderer!.update(render("First.\n\nSecond.\n\nThird."));
+    });
+
+    try {
+      const after = runsOf();
+      expect(after.map((runs) => runs.map((run) => run.text).join(""))).toEqual(["First.", "Second.", "Third."]);
+      expect(after[0]).toBe(before[0]);
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
   it("runs afterParse plugins on every block when the text grows", () => {
     const seen: string[] = [];
     // The plugin writes the block count into the title of each block. Every

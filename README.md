@@ -103,7 +103,7 @@ The Bench screen of the example app times the render path on a device. Each case
 | doc | The sample document: 6,542 characters of headings, lists, tables, code, images and formulas. |
 | math | 100 formulas in 4,292 characters: 40 paragraphs with 2 inline formulas each, and 20 display formulas. |
 | math&nbsp;off | The same text with `math: false`, so the formulas show as TeX source. |
-| edge | The 13 pages of the Edge demo: 6,976 characters. |
+| edge | The 10 pages of the Edge demo that use the default parser options: 6,976 characters. |
 
 Each cell is `commit / frame` in milliseconds. Both times start at the frame callback that starts the mount or the append:
 

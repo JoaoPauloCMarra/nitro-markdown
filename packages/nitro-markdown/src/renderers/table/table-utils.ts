@@ -119,6 +119,8 @@ const OTHER_GLYPH_EM = 0.78;
 const MATH_SYMBOL_EM = 0.6;
 /** The system monospaced fonts draw every glyph at 0.6 em, and a code span is never larger than its cell text. */
 const CODE_GLYPH_EM = 0.61;
+/** A bold glyph of SF Pro at 14 pt is up to 1.094 times its class width (`"`). Roboto bold is not measured. */
+const BOLD_GLYPH_SCALE = 1.1;
 /** About 20 glyphs. A longer word breaks, so its column does not take the screen. */
 const MAX_WORD_EM = 12;
 
@@ -139,43 +141,49 @@ const mathSymbols = (tex: string): number =>
     .replace(/\\[a-zA-Z]+/g, "x")
     .replace(/[\s{}^_\\]/g, "").length;
 
-/** A line break ends a word, and a code span draws in the monospaced font. */
-const longestTextWordEm = (node: MarkdownNode): number => {
+/**
+ * A line break ends a word, a code span draws in the monospaced font, and bold
+ * text in wider glyphs. `scale` is how much wider the glyphs of the cell are.
+ */
+const longestTextWordEm = (node: MarkdownNode, scale: number): number => {
   let longest = 0;
   let word = 0;
   const endWord = () => {
     longest = Math.max(longest, word);
     word = 0;
   };
-  const visit = (current: MarkdownNode, code: boolean): void => {
+  const visit = (current: MarkdownNode, code: boolean, bold: boolean): void => {
     if (current.type === "line_break" || current.type === "soft_break") {
       endWord();
       return;
     }
     const inCode = code || current.type === "code_inline";
+    const inBold = bold || current.type === "bold";
     if (!current.content) {
-      for (const child of current.children ?? []) visit(child, inCode);
+      for (const child of current.children ?? []) visit(child, inCode, inBold);
       return;
     }
+    const glyphScale = inBold ? Math.max(scale, BOLD_GLYPH_SCALE) : scale;
     for (const [index, part] of current.content.split(/\s/).entries()) {
       if (index > 0) endWord();
-      word += inCode ? part.length * CODE_GLYPH_EM : glyphsEm(part);
+      word += inCode ? part.length * CODE_GLYPH_EM : glyphsEm(part) * glyphScale;
     }
   };
-  visit(node, false);
+  visit(node, false, false);
   endWord();
   return Math.min(longest, MAX_WORD_EM);
 };
 
-const longestWordEm = (node: MarkdownNode | undefined): number => {
+const longestWordEm = (node: MarkdownNode | undefined, scale: number): number => {
   if (!node) return 0;
   if (node.type === "math_inline") {
     return Math.min(mathSymbols(node.content ?? readTextContent(node)) * MATH_SYMBOL_EM, MAX_WORD_EM);
   }
   if (hasMath(node)) {
-    return Math.max(0, ...(node.children ?? []).map(longestWordEm));
+    const childScale = node.type === "bold" ? Math.max(scale, BOLD_GLYPH_SCALE) : scale;
+    return Math.max(0, ...(node.children ?? []).map((child) => longestWordEm(child, childScale)));
   }
-  return longestTextWordEm(node);
+  return longestTextWordEm(node, scale);
 };
 
 /**
@@ -193,6 +201,6 @@ export const estimateWordWidths = (
 ): number[] =>
   Array.from({ length: columnCount }, (_, col) => {
     let em = 0;
-    for (const row of rows) em = Math.max(em, longestWordEm(row[col]));
-    return Math.max(longestWordEm(headers[col]) * headerScale, em) * fontSize + padding;
+    for (const row of rows) em = Math.max(em, longestWordEm(row[col], 1));
+    return Math.max(longestWordEm(headers[col], headerScale), em) * fontSize + padding;
   });

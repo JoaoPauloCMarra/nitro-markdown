@@ -57,6 +57,30 @@ describe("estimateWordWidths", () => {
     expect(scaled).toBeCloseTo(1.5 * head!);
   });
 
+  it("measures bold words with the wider bold glyphs, also in a header", () => {
+    const bold = (...children: MarkdownNode[]): MarkdownNode => ({
+      type: "table_cell",
+      children: [{ type: "bold", children }],
+    });
+    // "WWWW" is 3.99 em in the bold iOS system font at 14 pt.
+    const [body] = estimateWordWidths([], [[bold({ type: "text", content: "WWWW" })]], 1, 10, 0);
+    expect(body).toBeGreaterThanOrEqual(3.99 * 10);
+    const [withMath] = estimateWordWidths(
+      [],
+      [[bold({ type: "text", content: "WWWW " }, { type: "math_inline", content: "$x$" })]],
+      1,
+      10,
+      0,
+    );
+    expect(withMath).toBeCloseTo(body!);
+    // Bold text in a header takes the bold width, not the header scale on top of it.
+    const [header] = estimateWordWidths([bold({ type: "text", content: "WWWW" })], [], 1, 10, 0, 1.05);
+    expect(header).toBeCloseTo(body!);
+    // The monospaced fonts keep their width in bold.
+    const [code] = estimateWordWidths([], [[bold({ type: "code_inline", content: "WWWW" })]], 1, 10, 0);
+    expect(code).toBeCloseTo(4 * 0.61 * 10);
+  });
+
   it("returns the padding for empty and missing cells", () => {
     expect(estimateWordWidths([], [[cell("")]], 2, 10, 24)).toEqual([24, 24]);
   });
