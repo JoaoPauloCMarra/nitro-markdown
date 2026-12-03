@@ -12,14 +12,14 @@
   },
   "dependencies": {
     "nitro-markdown": "workspace:*",
-    "nitro-ui-core": "0.2.1",
-    "nitro-ui-renderer": "0.2.1",
-    "nitro-ui-navigation": "0.2.1",
-    "nitro-ui-cli": "0.2.1",
+    "nitro-ui-core": "0.3.0",
+    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-navigation": "0.3.0",
+    "nitro-ui-cli": "0.3.0",
     "react": "19.3.0"
   },
   "devDependencies": {
-    "nitro-ui-harness": "0.2.1",
+    "nitro-ui-harness": "0.3.0",
     "@types/react": "19.3.0",
     "typescript": "7.0.2"
   }

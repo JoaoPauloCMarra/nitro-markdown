@@ -12,6 +12,7 @@
 ## Tooling
 
 - Package manager: `bun`. Run dependency updates from the repo root, one at a time.
+- NitroUI (`nitro-ui-core`, `nitro-ui-renderer`), `nitro-core` and React are peer dependencies of the package, so an app keeps one NitroUI runtime. The package `devDependencies` and `apps/example` pin the tested versions. Move them together, keep `nitro-core` at the version that NitroUI pins, and change the peer ranges only after the gates pass on the new version.
 - Lint: `typescript-eslint` via root `eslint.config.js`. The root `typescript` dependency is the TS 6 API (`npm:@typescript/typescript6`) because typescript-eslint does not support TS 7; the workspaces typecheck with TS 7 `tsc`.
 - Unit tests run with `bun test` from `packages/nitro-markdown` (its `bunfig.toml` preloads `src/__tests__/setup.ts`, which mocks the native modules and `nitro-ui-renderer`). Use `--isolate`.
 - Scripts under `packages/nitro-markdown/scripts` that use `require` end in `.cjs`, because the package is `"type": "module"`.

@@ -24,7 +24,7 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 - **Themes, per-node styles and custom block renderers.**
 - **Large documents** render in a native `List`.
 
-> Status: `0.1.x` targets NitroUI `0.2.1`, which is pre-1.0. Expect breaking changes on minor versions.
+> Status: `0.1.x` targets NitroUI `0.3.x`, which is pre-1.0. Expect breaking changes on minor versions.
 
 ## Contents
 
@@ -52,9 +52,11 @@ bun add nitro-markdown
 
 Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
 
+NitroUI, `nitro-core` and React are peer dependencies. The package uses the copies in your app, so the app keeps one NitroUI runtime.
+
 | Requirement | Version |
 | --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.2.1` |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.3.x` |
 | `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
 | `react` | `19.3.0` |
 | Platforms | iOS and Android. Web is not supported. |
