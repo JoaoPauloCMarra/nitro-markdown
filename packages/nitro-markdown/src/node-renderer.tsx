@@ -450,7 +450,7 @@ const NodeRendererComponent: FC<NodeRendererProps> = ({ node, depth, inListItem 
           // The formula sets the line height, so a tall one is never clipped.
           lineHeight={0}
           textAlign={style?.textAlign ?? "center"}
-          layout={blockLayout({ marginBottom: theme.spacing.l }, style)}
+          layout={blockLayout({ marginTop: theme.spacing.m, marginBottom: theme.spacing.l }, style)}
           {...(viewStyle ? { style: viewStyle } : {})}
         />
       );
