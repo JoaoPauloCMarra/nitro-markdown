@@ -1,6 +1,18 @@
-import { createContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import {
+  createContext,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type Component,
+  type ComponentRef,
+  type ReactNode,
+} from 'react'
 import {
   AnimationCurve,
+  Image,
   ScrollView,
   ScrollViewContent,
   TapGestureRecognizer,
@@ -11,7 +23,13 @@ import {
   type ViewProps,
   type ViewRef,
 } from 'nitro-ui-renderer'
+import type { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { MarkdownTextView, baseTextAttributes, darkMarkdownTheme, plainTextBlock } from 'nitro-markdown'
+import bandNarrowGlow from './assets/glow-band-narrow.png'
+import bandWideGlow from './assets/glow-band-wide.png'
+import lightGlow from './assets/glow-light.png'
+import ringGlow from './assets/glow-ring.png'
+import { BANDS, LIGHT_CORE, LIGHT_EXTENT, RING_EXTENT, bandGlow } from './glow-geometry'
 
 /** The indigo ramp of the app, from the ground to the lightest ink. */
 export const palette = {
@@ -193,7 +211,7 @@ type Pose = { x: number; y: number; opacity: number; rotate?: number; scale?: nu
  * While `moving` is false the view stays where it is.
  */
 function useDrift(path: readonly Pose[], secondsPerLeg: number, moving: boolean) {
-  const ref = useRef<ViewRef>(null)
+  const ref = useRef<Exclude<ComponentRef<typeof Image>, Component>>(null)
   useEffect(() => {
     const view = ref.current
     if (!view || !moving) return
@@ -221,99 +239,97 @@ function useDrift(path: readonly Pose[], secondsPerLeg: number, moving: boolean)
 
 type Place = { left: `${number}%`; top: number }
 
-type LightProps = Place & {
-  color: PaletteColor
-  /** The blur and the spread of the shadow, in points: how far the light reaches. */
-  glow: number
-  /** Stops of the light. A light only moves and fades: see `LIGHT_LIFT`. */
-  path: readonly Pick<Pose, 'x' | 'y' | 'opacity'>[]
+/**
+ * A glow centered on a box: one image, tinted, that moves, turns, scales and
+ * fades as a whole. The images are blurred shapes made ahead of time by
+ * `scripts/glow-images.ts`, so a frame draws a few textures and no blur.
+ */
+const Glow = memo(function Glow({
+  image,
+  color,
+  left,
+  top,
+  width,
+  height,
+  glowWidth,
+  glowHeight,
+  path,
+  seconds,
+  moving,
+}: Place & {
+  image: ImageLoader
+  color: string
+  /** The box the glow is centered on. */
+  width: number
+  height: number
+  glowWidth: number
+  glowHeight: number
+  path: readonly Pose[]
   seconds: number
-}
-
-const LIGHT_CORE = 24
-// The disc of a light sits this far above its place, which is more than the height of any screen,
-// and casts its shadow down to it. Only the blurred shadow shows, so the light has no hard edge.
-// A scale or a rotation would turn around the disc and throw the shadow off the screen.
-const LIGHT_LIFT = 1400
-
-/** A soft light: a small disc whose blurred shadow is the glow. */
-const Light = memo(function Light({ color, left, top, glow, path, seconds, moving }: LightProps & { moving: boolean }) {
+  moving: boolean
+}) {
   const ref = useDrift(path, seconds, moving)
+  const first = path[0]!
   return (
-    <View
+    <Image
       ref={ref}
-      layout={{ position: 'absolute', left, top: top - LIGHT_LIFT, width: LIGHT_CORE, height: LIGHT_CORE }}
-      style={{
-        background: color,
-        cornerRadius: LIGHT_CORE / 2,
-        opacity: path[0]!.opacity,
-        boxShadow: [{ offsetX: 0, offsetY: LIGHT_LIFT, blurRadius: glow, spreadDistance: glow, color }],
+      image={image}
+      resizeMode="stretch"
+      layout={{
+        position: 'absolute',
+        left,
+        marginLeft: (width - glowWidth) / 2,
+        top: top + (height - glowHeight) / 2,
+        width: glowWidth,
+        height: glowHeight,
       }}
+      style={{ tintColor: color, opacity: first.opacity, ...(first.rotate === undefined ? {} : { rotate: first.rotate }) }}
     />
   )
 })
 
-type FormProps = Place & {
-  width: number
-  height: number
-  /** A band has a fill that fades along its length. A ring has only an edge. */
-  kind: 'band' | 'ring'
-  path: readonly Pose[]
+type LightProps = Place & {
+  color: PaletteColor
+  /** How far the light reaches, in points: its core of `LIGHT_CORE` grows and blurs by this much. */
+  glow: number
+  path: readonly Pick<Pose, 'x' | 'y' | 'opacity'>[]
   seconds: number
 }
 
-const FORM_GLOW = 'rgba(168, 174, 240, 0.3)'
-const BAND_CORE = 24
+/** A soft light: a blurred disc in the color of the light. */
+function Light({ glow, ...light }: LightProps & { moving: boolean }) {
+  const size = 2 * LIGHT_EXTENT * (LIGHT_CORE / 2 + glow)
+  return <Glow {...light} image={lightGlow} width={LIGHT_CORE} height={LIGHT_CORE} glowWidth={size} glowHeight={size} />
+}
 
-/**
- * A band of light or a ring, with no hard edge. NitroUI has no blur, so both
- * are made of blurred shadows.
- * - A ring is an empty circle with one shadow outside its edge and one inside.
- * - A band is the shadow of a thin bar. The bar is a child that sits far above
- *   the form and casts its shadow down to the center of the form, so a turn or
- *   a scale of the form moves the bar and not the shadow.
- */
-const Form = memo(function Form({ left, top, width, height, kind, path, seconds, moving }: FormProps & { moving: boolean }) {
-  const ref = useDrift(path, seconds, moving)
-  const first = path[0]!
-  const blur = Math.min(width, height) * (kind === 'ring' ? 0.14 : 0.4)
-  return (
-    <View
-      ref={ref}
-      layout={{ position: 'absolute', left, top, width, height }}
-      style={{
-        cornerRadius: Math.min(width, height) / 2,
-        opacity: first.opacity,
-        ...(first.rotate === undefined ? {} : { rotate: first.rotate }),
-        ...(kind === 'ring'
-          ? {
-              boxShadow: [
-                { offsetX: 0, offsetY: 0, blurRadius: blur, spreadDistance: 2, color: FORM_GLOW },
-                { offsetX: 0, offsetY: 0, blurRadius: blur, spreadDistance: 2, color: FORM_GLOW, inset: true },
-              ],
-            }
-          : {}),
-      }}
-    >
-      {kind === 'band' ? (
-        <View
-          layout={{
-            position: 'absolute',
-            top: height / 2 - BAND_CORE / 2 - LIGHT_LIFT,
-            left: blur,
-            right: blur,
-            height: BAND_CORE,
-          }}
-          style={{
-            background: palette.periwinkle,
-            cornerRadius: BAND_CORE / 2,
-            boxShadow: [{ offsetX: 0, offsetY: LIGHT_LIFT, blurRadius: blur, spreadDistance: blur * 0.4, color: FORM_GLOW }],
-          }}
-        />
-      ) : null}
-    </View>
+type FormProps = Place & {
+  width: number
+  height: number
+  path: readonly Pose[]
+  seconds: number
+} & (
+    | {
+        /** An empty circle with a soft edge, inside and outside. */
+        kind: 'ring'
+      }
+    | {
+        /** A thin bar of light with a soft edge. Its image is made for its size. */
+        kind: 'band'
+        image: ImageLoader
+      }
   )
-})
+
+const FORM_GLOW = 'rgba(168, 174, 240, 0.3)'
+
+/** A band of light or a ring, with no hard edge. */
+function Form(form: FormProps & { moving: boolean }) {
+  const { width, height } = form
+  if (form.kind === 'ring') {
+    return <Glow {...form} image={ringGlow} color={FORM_GLOW} glowWidth={RING_EXTENT * width} glowHeight={RING_EXTENT * height} />
+  }
+  const band = bandGlow(width, height)
+  return <Glow {...form} color={FORM_GLOW} glowWidth={band.width} glowHeight={band.height} />
+}
 
 // Each path is a loop of three or four stops that crosses a large part of the screen.
 // The legs have different lengths in time, so the forms never come back to the same picture.
@@ -333,9 +349,9 @@ const LIGHTS: readonly LightProps[] = [
 ]
 
 const FORMS: readonly FormProps[] = [
-  { kind: 'band', left: '-30%', top: 180, width: 620, height: 150, seconds: 22,
+  { kind: 'band', image: bandWideGlow, ...BANDS.wide, left: '-30%', top: 180, seconds: 22,
     path: [{ x: 0, y: 0, opacity: 0.9, rotate: -24, scale: 1 }, { x: 60, y: 260, opacity: 0.6, rotate: -8, scale: 1.15 }, { x: -40, y: 470, opacity: 0.85, rotate: -30, scale: 0.9 }] },
-  { kind: 'band', left: '-10%', top: 620, width: 560, height: 110, seconds: 26,
+  { kind: 'band', image: bandNarrowGlow, ...BANDS.narrow, left: '-10%', top: 620, seconds: 26,
     path: [{ x: 0, y: 0, opacity: 0.7, rotate: 18, scale: 1 }, { x: -70, y: -280, opacity: 0.9, rotate: 34, scale: 1.2 }, { x: 50, y: -480, opacity: 0.5, rotate: 10, scale: 1 }] },
   { kind: 'ring', left: '46%', top: 90, width: 340, height: 340, seconds: 24,
     path: [{ x: 0, y: 0, opacity: 0.7, scale: 1 }, { x: -220, y: 240, opacity: 0.4, scale: 1.35 }, { x: -60, y: 470, opacity: 0.75, scale: 0.8 }] },
@@ -383,8 +399,8 @@ export const Backdrop = memo(function Backdrop({ still }: { still: boolean }) {
 /**
  * Stops and hides the forms of the backdrop while it is called with true. The
  * Bench screen does this during a run: the forms move on the UI thread, and on
- * a Galaxy S24 Ultra a doc append took 38 ms with the still forms drawn and
- * 6 ms without them.
+ * a Galaxy S24 Ultra, with the forms drawn as box shadows, a doc append took
+ * 38 ms with the still forms drawn and 6 ms without them.
  */
 export const HoldBackdrop = createContext<(still: boolean) => void>(() => {})
 
