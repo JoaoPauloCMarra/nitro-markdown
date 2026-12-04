@@ -45,7 +45,9 @@ bun run example:test:android   # on-device tests on an Android emulator
 bun run release:preflight      # check:ci and both example builds. Local only.
 ```
 
-CI runs `check:ci` on Linux. It does not build the example app; build and test on a simulator and an emulator before you open a pull request.
+CI runs `check:ci` on Linux with `bun --bun`, so every tool runs on Bun. It does not build the example app; build and test on a simulator and an emulator before you open a pull request.
+
+Use Bun for every command in this repository. Do not use npm, npx, yarn, pnpm or node.
 
 ## Making a change
 
@@ -60,6 +62,16 @@ CI runs `check:ci` on Linux. It does not build the example app; build and test o
 ## Pull requests
 
 Use the pull request template: one sentence, the breaking changes, and the changes that users can see.
+
+## Releases
+
+A maintainer publishes a release from GitHub:
+
+1. Merge a pull request that sets the new `version` in `packages/nitro-markdown/package.json` and adds its `CHANGELOG.md` section.
+2. Publish a GitHub release with the tag `v<version>` on that commit. Use the pull request text as the release description. A prerelease goes to the npm dist-tag `next`; other releases go to `latest`.
+3. The `Publish npm` workflow runs the CI gate on the tag, publishes with npm trusted publishing (no token), and checks the registry: the version, the dist-tag, the commit and the provenance attestation.
+
+To check a tag without publishing, run the workflow by hand with `release_tag` set.
 
 ## License
 

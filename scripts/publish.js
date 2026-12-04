@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 const fs = require("fs");
 const path = require("path");
@@ -133,28 +133,21 @@ async function checkGitStatus() {
 }
 
 async function getNpmUser() {
-  const result = await runQuiet("npm", ["whoami"], { cwd: projectRoot });
+  const result = await runQuiet("bun", ["pm", "whoami"], { cwd: projectRoot });
   if (result.status !== 0 || result.stdout === "") return null;
   return result.stdout;
 }
 
-function hasGitHubTrustedPublishingContext() {
-  return (
-    process.env.GITHUB_ACTIONS === "true" &&
-    Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) &&
-    Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
-  );
-}
-
 async function getPublishedVersion(version) {
   const result = await runQuiet(
-    "npm",
-    ["view", `${PACKAGE_NAME}@${version}`, "version"],
+    "bun",
+    ["info", `${PACKAGE_NAME}@${version}`, "version"],
     { cwd: projectRoot },
   );
 
   if (result.status === 0) return result.stdout;
-  if (result.stderr.includes("E404") || result.stdout.includes("E404")) return null;
+  // bun info prints "404 Not Found" for a new package and "No version of" for a new version.
+  if (/404 Not Found|No version of/.test(result.stderr)) return null;
   return undefined;
 }
 
@@ -340,7 +333,7 @@ function assertEntryGraphExcludes(entries, specifier) {
 
 async function runPackageDocs(mode) {
   const result = await runProcess({
-    command: "node",
+    command: "bun",
     args: [packageDocsSyncScript, mode],
     cwd: packageDir,
     stdio: "inherit",
@@ -405,12 +398,10 @@ async function runPreflight({ dryRun, skipPreflight, version }) {
     throw new Error("Could not verify npm version availability");
   }
 
-  if (!dryRun && hasGitHubTrustedPublishingContext()) {
-    console.log("  ✓ npm auth will use GitHub Actions trusted publishing (OIDC)");
-  } else if (!dryRun) {
+  if (!dryRun) {
     const npmUser = await getNpmUser();
     if (!npmUser) {
-      log("Not logged in to npm. Run: npm login", "red");
+      log("Not logged in to npm. Run: bunx npm login", "red");
       throw new Error("Not logged in to npm");
     }
     console.log(`  ✓ Logged in to npm as: ${npmUser}`);
@@ -490,7 +481,6 @@ async function main() {
   const publish = async () => {
     await validatePackedFiles();
 
-    const publishCommand = options.dryRun ? "bun" : "npm";
     const publishArgs = options.dryRun
       ? ["pm", "pack", "--dry-run", "--ignore-scripts"]
       : ["publish", "--tag", options.tag, "--access", "public"];
@@ -508,7 +498,7 @@ async function main() {
 
     await runStep(
       options.dryRun ? "Running package pack dry-run..." : "Publishing to npm...",
-      publishCommand,
+      "bun",
       publishArgs,
       { cwd: packageDir },
     );

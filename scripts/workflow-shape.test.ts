@@ -64,7 +64,7 @@ describe("workflow shape", () => {
   });
 
   test("pull requests and publish validation run the same Linux release gate", () => {
-    const gate = "bun run check:ci";
+    const gate = "bun --bun run check:ci";
     const ciRuns = allJobs(ci).flatMap(([, job]) =>
       stepsOf(job).map((step) => step.run),
     );
@@ -111,6 +111,27 @@ describe("workflow shape", () => {
     for (const [, job] of allJobs(ci)) {
       expect(job.permissions?.["id-token"]).toBeUndefined();
     }
+  });
+
+  test("workflows run Bun only; the npm CLI runs once, through bunx, to publish", () => {
+    const publishCommand = 'bunx "npm@${NPM_VERSION}" publish --access public --tag "${DIST_TAG}" --provenance';
+    // Echo and error messages may name npm; commands may not.
+    const withoutMessages = (run: string): string =>
+      run.replace(/^\s*echo .*$/gm, "").replace(/^\s*printf .*$/gm, "");
+    for (const workflow of [ci, publish]) {
+      for (const [name, job] of allJobs(workflow)) {
+        for (const step of stepsOf(job)) {
+          if (step.uses?.startsWith("actions/setup-node@")) {
+            expect(workflow === publish && name === "publish").toBe(true);
+          }
+          if (step.run && step.run !== publishCommand) {
+            expect(withoutMessages(step.run)).not.toMatch(/\b(npm|npx|node|yarn|pnpm)\b/);
+          }
+        }
+      }
+    }
+    const publishRuns = stepsOf(publish.jobs["publish"]!).map((step) => step.run);
+    expect(publishRuns).toContain(publishCommand);
   });
 
   test("the Bun version matches packageManager in both workflows", () => {

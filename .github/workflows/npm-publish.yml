@@ -1,5 +1,9 @@
 name: Publish npm
 
+# A published GitHub release publishes the package to npm.
+# Bun runs every step. The one exception is the publish command: it runs the npm CLI
+# through bunx, because `bun publish` has no trusted publishing (OIDC) and no provenance.
+
 on:
   release:
     types: [published]
@@ -23,9 +27,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUN_VERSION: "1.4.4"
+  BUN_VERSION: "1.4.5"
+  # The npm CLI needs Node 22.14 or later for trusted publishing.
   NODE_VERSION: "24"
-  NPM_VERSION: "12.2.0"
+  NPM_VERSION: "12.2.3"
   PACKAGE_DIR: packages/nitro-markdown
 
 jobs:
@@ -38,9 +43,6 @@ jobs:
       package_name: ${{ steps.metadata.outputs.package_name }}
       package_version: ${{ steps.metadata.outputs.package_version }}
       release_commit: ${{ steps.metadata.outputs.release_commit }}
-      expected_name: ${{ steps.metadata.outputs.package_name }}
-      expected_version: ${{ steps.metadata.outputs.package_version }}
-      expected_git_head: ${{ steps.metadata.outputs.release_commit }}
       release_tag: ${{ steps.metadata.outputs.release_tag }}
       dist_tag: ${{ steps.metadata.outputs.dist_tag }}
       already_published: ${{ steps.registry.outputs.already_published }}
@@ -81,24 +83,11 @@ jobs:
           ref: refs/tags/${{ steps.validate_inputs.outputs.release_tag }}
           persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
           no-cache: true
-
-      - name: Install npm CLI
-        run: |
-          bun install -g "npm@${NPM_VERSION}"
-          npm_bin="$(bun pm bin -g)"
-          printf '%s\n' "$npm_bin" >> "$GITHUB_PATH"
-          "$npm_bin/npm" --version
 
       - name: Install C++ coverage tools
         run: |
@@ -113,7 +102,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Validate release tag policy
-        run: node scripts/validate-release-tags.js --test
+        run: bun scripts/validate-release-tags.js --test
 
       - name: Resolve release metadata
         id: metadata
@@ -122,15 +111,9 @@ jobs:
           DIST_TAG: ${{ steps.validate_inputs.outputs.dist_tag }}
         run: |
           set -euo pipefail
-          if [ -z "${RELEASE_TAG}" ]; then
-            echo "::error::A release tag is required."
-            exit 1
-          fi
-
-          package_name="$(node -p "require('./${PACKAGE_DIR}/package.json').name")"
-          package_version="$(node -p "require('./${PACKAGE_DIR}/package.json').version")"
-          expected_tag="v${package_version}"
-          node scripts/validate-release-tags.js "${RELEASE_TAG}" "${DIST_TAG}" "${expected_tag}"
+          package_name="$(bun -p "require('./${PACKAGE_DIR}/package.json').name")"
+          package_version="$(bun -p "require('./${PACKAGE_DIR}/package.json').version")"
+          bun scripts/validate-release-tags.js "${RELEASE_TAG}" "${DIST_TAG}" "v${package_version}"
 
           release_commit="$(git rev-parse HEAD)"
           {
@@ -149,9 +132,8 @@ jobs:
           PACKAGE_VERSION: ${{ steps.metadata.outputs.package_version }}
         run: |
           set -euo pipefail
-          response=""
           status=0
-          response="$(npm view "${PACKAGE_NAME}@${PACKAGE_VERSION}" version --registry=https://registry.npmjs.org 2>&1)" || status=$?
+          response="$(bun info "${PACKAGE_NAME}@${PACKAGE_VERSION}" version --no-cache 2>&1)" || status=$?
 
           if [ "${status}" -eq 0 ]; then
             published_version="$(printf '%s\n' "${response}" | tr -d '\r' | tail -n 1)"
@@ -161,7 +143,7 @@ jobs:
             fi
             echo "already_published=true" >> "$GITHUB_OUTPUT"
             echo "Registry status: ${PACKAGE_NAME}@${PACKAGE_VERSION} is already published."
-          elif printf '%s' "${response}" | grep -Eqi 'E404|404 Not Found|No match found|No version'; then
+          elif grep -Eq '404 Not Found|No version of' <<< "${response}"; then
             echo "already_published=false" >> "$GITHUB_OUTPUT"
             echo "Registry status: ${PACKAGE_NAME}@${PACKAGE_VERSION} is not published."
           else
@@ -174,7 +156,7 @@ jobs:
         env:
           CC: clang
           CXX: clang++
-        run: bun run check:ci
+        run: bun --bun run check:ci
 
   publish:
     name: Publish package
@@ -187,34 +169,6 @@ jobs:
       id-token: write
 
     steps:
-      - name: Validate release inputs
-        id: validate_inputs
-        env:
-          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
-          DIST_TAG: ${{ needs.validate.outputs.dist_tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          release_tag="${RELEASE_TAG}"
-          dist_tag="${DIST_TAG}"
-
-          if (( ${#release_tag} == 0 || ${#release_tag} > 128 )) ||
-            [[ "${release_tag}" =~ [[:space:][:cntrl:]] || ! "${release_tag}" =~ ^v[A-Za-z0-9][A-Za-z0-9.+-]{0,126}$ ]]; then
-            echo "::error::Release tag contains unsafe characters or length."
-            exit 1
-          fi
-
-          if (( ${#dist_tag} == 0 || ${#dist_tag} > 63 )) ||
-            [[ "${dist_tag}" =~ [[:space:][:cntrl:]] || ! "${dist_tag}" =~ ^[A-Za-z][A-Za-z0-9._-]{0,62}$ || "${dist_tag}" =~ ^[vV]([0-9]|[xX*]) ]]; then
-            echo "::error::npm dist-tag contains unsafe characters or length."
-            exit 1
-          fi
-
-          {
-            printf 'release_tag=%s\n' "${release_tag}"
-            printf 'dist_tag=%s\n' "${dist_tag}"
-          } >> "${GITHUB_OUTPUT}"
-
       - name: Checkout validated release commit
         uses: actions/checkout@v7
         with:
@@ -236,7 +190,7 @@ jobs:
             exit 1
           fi
 
-      - name: Setup Node
+      - name: Setup Node for the npm CLI
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -249,21 +203,14 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
           no-cache: true
 
-      - name: Install npm CLI
-        run: |
-          bun install -g "npm@${NPM_VERSION}"
-          npm_bin="$(bun pm bin -g)"
-          printf '%s\n' "$npm_bin" >> "$GITHUB_PATH"
-          "$npm_bin/npm" --version
-
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Publish to npm with Trusted Publishing
+      - name: Publish with trusted publishing and provenance
         working-directory: ${{ env.PACKAGE_DIR }}
         env:
-          DIST_TAG: ${{ steps.validate_inputs.outputs.dist_tag }}
-        run: npm publish --access public --tag "${DIST_TAG}" --provenance
+          DIST_TAG: ${{ needs.validate.outputs.dist_tag }}
+        run: bunx "npm@${NPM_VERSION}" publish --access public --tag "${DIST_TAG}" --provenance
 
   verify:
     name: Verify public registry
@@ -275,110 +222,62 @@ jobs:
       PACKAGE_NAME: ${{ needs.validate.outputs.package_name }}
       PACKAGE_VERSION: ${{ needs.validate.outputs.package_version }}
       RELEASE_COMMIT: ${{ needs.validate.outputs.release_commit }}
+      RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+      DIST_TAG: ${{ needs.validate.outputs.dist_tag }}
 
     steps:
-      - name: Validate release inputs
-        id: validate_inputs
-        env:
-          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
-          DIST_TAG: ${{ needs.validate.outputs.dist_tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          release_tag="${RELEASE_TAG}"
-          dist_tag="${DIST_TAG}"
-
-          if (( ${#release_tag} == 0 || ${#release_tag} > 128 )) ||
-            [[ "${release_tag}" =~ [[:space:][:cntrl:]] || ! "${release_tag}" =~ ^v[A-Za-z0-9][A-Za-z0-9.+-]{0,126}$ ]]; then
-            echo "::error::Release tag contains unsafe characters or length."
-            exit 1
-          fi
-
-          if (( ${#dist_tag} == 0 || ${#dist_tag} > 63 )) ||
-            [[ "${dist_tag}" =~ [[:space:][:cntrl:]] || ! "${dist_tag}" =~ ^[A-Za-z][A-Za-z0-9._-]{0,62}$ || "${dist_tag}" =~ ^[vV]([0-9]|[xX*]) ]]; then
-            echo "::error::npm dist-tag contains unsafe characters or length."
-            exit 1
-          fi
-
-          {
-            printf 'release_tag=%s\n' "${release_tag}"
-            printf 'dist_tag=%s\n' "${dist_tag}"
-          } >> "${GITHUB_OUTPUT}"
-
-      - name: Checkout release tag
-        uses: actions/checkout@v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          clean: true
-          ref: refs/tags/${{ steps.validate_inputs.outputs.release_tag }}
-          persist-credentials: false
+          bun-version: ${{ env.BUN_VERSION }}
+          no-cache: true
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-
-      - name: Verify exact version, dist-tag, and provenance
-        env:
-          DIST_TAG: ${{ steps.validate_inputs.outputs.dist_tag }}
-          RELEASE_TAG: ${{ steps.validate_inputs.outputs.release_tag }}
+      - name: Verify exact version, dist-tag, commit, and provenance
         run: |
           set -euo pipefail
           delays=(10 20 40 60 60 60)
           attempt=0
 
           is_not_found() {
-            printf '%s' "$1" | grep -Eqi 'E404|404 Not Found|No match found|No version'
+            grep -Eq '404 Not Found|No version of|Property .* not found' <<< "$1"
+          }
+
+          # Prints the field, or nothing when the registry does not have it. Fails on any other error.
+          # --no-cache: a cached manifest from an earlier attempt would hide the new version.
+          field() {
+            local output status=0
+            output="$(bun info "$1" "$2" --no-cache 2>&1)" || status=$?
+            if [ "${status}" -eq 0 ]; then
+              printf '%s\n' "${output}" | tr -d '\r' | tail -n 1
+            elif ! is_not_found "${output}"; then
+              echo "::error::npm registry lookup of $1 $2 failed." >&2
+              printf '%s\n' "${output}" >&2
+              return 1
+            fi
           }
 
           for delay in "${delays[@]}"; do
             attempt=$((attempt + 1))
-            version_response=""
-            version_status=0
-            version_response="$(npm view "${PACKAGE_NAME}@${PACKAGE_VERSION}" version --registry=https://registry.npmjs.org 2>&1)" || version_status=$?
+            published_version="$(field "${PACKAGE_NAME}@${PACKAGE_VERSION}" version)"
+            dist_value="$(field "${PACKAGE_NAME}" "dist-tags.${DIST_TAG}")"
 
-            if [ "${version_status}" -eq 0 ]; then
-              published_version="$(printf '%s\n' "${version_response}" | tr -d '\r' | tail -n 1)"
-              if [ "${published_version}" != "${PACKAGE_VERSION}" ]; then
-                echo "::error::Registry version ${published_version} does not match ${PACKAGE_VERSION}."
+            if [ "${published_version}" = "${PACKAGE_VERSION}" ] && [ "${dist_value}" = "${PACKAGE_VERSION}" ]; then
+              git_head="$(field "${PACKAGE_NAME}@${PACKAGE_VERSION}" gitHead)"
+              if [ -z "${git_head}" ]; then
+                echo "::warning::npm omitted gitHead; the commit could not be compared."
+              elif [ "${git_head}" != "${RELEASE_COMMIT}" ]; then
+                echo "::error::npm gitHead ${git_head} does not match release commit ${RELEASE_COMMIT}."
                 exit 1
               fi
 
-              dist_response=""
-              dist_status=0
-              dist_response="$(npm view "${PACKAGE_NAME}" "dist-tags.${DIST_TAG}" --registry=https://registry.npmjs.org 2>&1)" || dist_status=$?
-              if [ "${dist_status}" -ne 0 ] && ! is_not_found "${dist_response}"; then
-                echo "::error::npm registry dist-tag lookup failed."
-                printf '%s\n' "${dist_response}"
+              provenance="$(field "${PACKAGE_NAME}@${PACKAGE_VERSION}" dist.attestations.provenance.predicateType)"
+              if [ "${provenance}" != "https://slsa.dev/provenance/v1" ]; then
+                echo "::error::${PACKAGE_NAME}@${PACKAGE_VERSION} has no SLSA provenance attestation."
                 exit 1
               fi
 
-              dist_value="$(printf '%s\n' "${dist_response}" | tr -d '\r' | tail -n 1)"
-              if [ "${dist_status}" -eq 0 ] && [ "${dist_value}" = "${PACKAGE_VERSION}" ]; then
-                git_head_response=""
-                git_head_status=0
-                git_head_response="$(npm view "${PACKAGE_NAME}@${PACKAGE_VERSION}" gitHead --registry=https://registry.npmjs.org 2>&1)" || git_head_status=$?
-                if [ "${git_head_status}" -ne 0 ]; then
-                  echo "::error::npm registry gitHead lookup failed; registry metadata was not stable."
-                  printf '%s\n' "${git_head_response}"
-                  exit 1
-                fi
-
-                git_head="$(printf '%s\n' "${git_head_response}" | tr -d '\r' | tail -n 1)"
-                if [ -z "${git_head}" ] || [ "${git_head}" = "undefined" ] || [ "${git_head}" = "null" ]; then
-                  echo "::warning::npm omitted gitHead; commit provenance could not be compared."
-                elif [ "${git_head}" != "${RELEASE_COMMIT}" ]; then
-                  echo "::error::npm gitHead ${git_head} does not match checked-out tag commit ${RELEASE_COMMIT}."
-                  exit 1
-                fi
-
-                echo "Verified ${PACKAGE_NAME}@${PACKAGE_VERSION} on dist-tag ${DIST_TAG} from ${RELEASE_TAG}."
-                exit 0
-              fi
-            elif ! is_not_found "${version_response}"; then
-              echo "::error::npm registry lookup failed; refusing to classify it as propagation delay."
-              printf '%s\n' "${version_response}"
-              exit 1
+              echo "Verified ${PACKAGE_NAME}@${PACKAGE_VERSION} on dist-tag ${DIST_TAG} from ${RELEASE_TAG}, with provenance."
+              exit 0
             fi
 
             if [ "${attempt}" -lt "${#delays[@]}" ]; then
@@ -387,5 +286,5 @@ jobs:
             fi
           done
 
-          echo "::error::Timed out waiting for ${PACKAGE_NAME}@${PACKAGE_VERSION} and dist-tag ${DIST_TAG} registry verification."
+          echo "::error::Timed out waiting for ${PACKAGE_NAME}@${PACKAGE_VERSION} on dist-tag ${DIST_TAG}."
           exit 1
