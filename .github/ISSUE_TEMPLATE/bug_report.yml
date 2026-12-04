@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible Nitro Markdown bug.
+description: Report a reproducible nitro-markdown bug.
 title: "[Bug]: "
 labels:
   - bug
@@ -48,7 +48,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Include device or simulator, OS version, Node/Bun version, and build configuration.
+      description: Include the device or simulator, the OS version, the NitroUI CLI and Xcode or Android Studio versions, and the build configuration (Debug or Release).
       render: text
     validations:
       required: true
@@ -57,7 +57,7 @@ body:
     attributes:
       label: Versions
       description: Include nitro-markdown, nitro-ui-renderer, nitro-ui-core, nitro-core, and OS/toolchain versions.
-      placeholder: "nitro-markdown x.y.z, nitro-ui-renderer 0.2.0, nitro-core 1.0.0-alpha, iOS 27"
+      placeholder: "nitro-markdown 0.1.0, nitro-ui-renderer 0.3.0, nitro-ui-core 0.3.0, nitro-core 1.0.0-alpha.nightly.137.gd4793c40b8b8"
     validations:
       required: true
   - type: textarea

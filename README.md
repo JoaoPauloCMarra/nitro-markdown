@@ -19,7 +19,7 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 - **CommonMark and GitHub Flavored Markdown**: tables, task lists, strikethrough, autolinks, alerts.
 - **Math**: inline and display formulas, typeset in the native text view. No extra package.
 - **Streaming** for LLM and chat output: a native session buffer, stable AST node reuse, and unfinished blocks held back.
-- **Extensions**, each behind an option: footnotes, highlight, insert, superscript, subscript, definition lists, emoji shortcodes, a safe HTML subset.
+- **Extensions**, off by default: footnotes, highlight, insert, superscript, subscript and safe HTML are parser options. Definition lists use the `definitionLists` prop. Emoji shortcodes use the `emojiShortcodes` plugin.
 - **Headless API**: the AST and plain text without the renderer.
 - **Themes, per-node styles and custom block renderers.**
 - **Large documents** render in a native `List`.

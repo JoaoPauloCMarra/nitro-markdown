@@ -25,7 +25,7 @@ Start with the [README](../README.md) for the install steps and a first render.
 | --- | --- |
 | [Contributing](../CONTRIBUTING.md) | Repository layout, commands, tests and the release gate. In the repository only. |
 | [Native libraries](native-libraries.md) | Which native libraries the package uses, and which were evaluated and rejected. |
-| [Incremental parsing design](design/incremental-parsing.md) | How a stream reuses AST nodes. |
+| [Incremental parsing design](design/incremental-parsing.md) | A proposal, not implemented: parse only the new end of a stream, from md4c checkpoints. |
 
 ## For AI assistants
 

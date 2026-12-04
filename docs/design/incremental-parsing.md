@@ -1,6 +1,6 @@
 # Design: Incremental Parsing via md4c Checkpoint/Resume
 
-Status: design proposal (not implemented)
+Status: proposal, not implemented. Streams today reuse AST nodes in JavaScript; see [How incremental parsing works](../streaming.md#how-incremental-parsing-works).
 Scope: `packages/nitro-markdown` native parser (`cpp/nitromd`, `cpp/core`)
 Related: [Streaming](../streaming.md)
 
@@ -16,13 +16,13 @@ Each flush currently costs:
 
 Cost 2 is not cached. Earlier releases kept a serialization cache of
 top-level JSON fragments, but it could return stale fragments for reference
-definitions inside containers and for lazily continued blocks, so 0.13.0
-removed it. Every flush serializes the whole AST again with the streaming JSON
+definitions inside containers and for lazily continued blocks, so react-native-nitro-markdown
+0.13.0 removed it. Every flush serializes the whole AST again with the streaming JSON
 writer. `MarkdownStream` reduces how often this happens by batching updates and
 by appending plain text to the previous AST in JavaScript when that is safe.
 
 Cost 1 is also O(document) per flush: the full parse still runs every time.
-This document designs the next step — true O(tail) parsing — and explains why
+This document designs the next step, O(tail) parsing, and explains why
 it requires changes inside the vendored `nitromd` engine rather than another
 layer around it.
 
@@ -71,7 +71,7 @@ md4c.
 
 A checkpoint is taken at a **safe block boundary**: a line boundary where the
 document ends a complete top-level block and no container is open. For
-streaming append-only input, checkpoints are taken lazily — the first flush
+streaming append-only input, checkpoints are taken lazily: the first flush
 after a completed block closes.
 
 State to capture at the boundary:
@@ -146,9 +146,9 @@ make a strong differential harness:
    `src/__fixtures__/conformance-corpus.json`, and for every safe boundary in
    the input: parse the full document (oracle), then parse
    `input[0..boundary)` with a checkpoint and resume the remainder. Both
-   canonicalized ASTs (`canonicalizeNode`, shared with the corpus generator)
+   canonicalized ASTs (`canonicalizeNode` in the C++ tests)
    and serialized JSON must be byte-identical.
-2. **Seeded fuzz differential.** Extend `testSeededFuzz` with a streaming
+2. **Seeded fuzz differential.** Extend the seeded fuzz test (`testSeededFuzz`) with a streaming
    mode: generate inputs with the existing alphabet (which includes
    multibyte, control characters, and NUL), grow them in random chunks, and
    after each chunk assert checkpoint-resume output equals full-parse output.
@@ -165,15 +165,10 @@ make a strong differential harness:
    (reference map can grow with the document; cap and fall back to full
    parse above it).
 
-## Effort and risk estimate
+## Cost and risk
 
-- Engine work (checkpoint capture, resume entry, ref-map serialization):
-  the bulk of the effort; touches `md_build_block_structure` internals.
-  Estimate 2–3 weeks including tests.
-- Wrapper and session integration (checkpoint ownership, invalidation,
-  fallback): 3–4 days.
-- Test harness and adversarial corpus: 3–4 days, largely reusable from (1)
-  and (2) above.
+- Most of the work is in the engine (checkpoint capture, resume entry,
+  reference map serialization), inside `md_build_block_structure`.
 - Ongoing cost: every upstream md4c sync must re-apply the fork's diff. The
   fork's local modifications are currently kept deliberately minimal; this is
   the largest single change to it and makes future syncs measurably harder.
@@ -186,7 +181,7 @@ expected (mitigated by taking checkpoints only at closed top-level blocks).
 
 ## Alternatives considered
 
-- **Serialization cache (removed in 0.13.0).** Removed re-serialization cost
+- **Serialization cache (removed in react-native-nitro-markdown 0.13.0).** Removed re-serialization cost
   only; the parse stayed O(document). It was the interim measure described in
   the background and no longer exists in the code.
 - **JS-side AST merging** (`src/utils/incremental-ast.ts`). Already reuses

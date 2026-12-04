@@ -82,6 +82,7 @@ export type {
   MarkdownTextStyle,
   MarkdownNodeStyle,
   MarkdownLayoutStyle,
+  MarkdownViewStyle,
 } from "./theme";
 
 export {

@@ -18,6 +18,8 @@ This is a [Bun](https://bun.sh/) workspace. The library is in `packages/nitro-ma
 
 `AGENTS.md` holds the rules for the parser, the renderer and the streaming code. Read it before you change one of them.
 
+Everyone in this project follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Prerequisites
 
 - Bun, at the version in the `packageManager` field of the root `package.json`.

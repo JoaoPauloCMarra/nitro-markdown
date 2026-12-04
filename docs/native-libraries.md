@@ -11,6 +11,7 @@ C++ JSON writer plus `JSON.parse` on the JavaScript side.
 | Streaming `JsonWriter` | `HybridMarkdownParser.cpp` | Writes JSON while walking the AST, without building an intermediate DOM tree. |
 | enriched-markdown stream filter (ported source, MIT) | `cpp/core/StreamText`, `StreamBoundary`, `StreamFilter` | Finds the unfinished last block of a stream and hides the parts that have not finished arriving. Text in, text out: it does not touch md4c or the AST contract. Notice in `THIRD_PARTY_NOTICES.md`. |
 | enriched-markdown inline repair (copied source, MIT; a C++ port of remend, Apache-2.0) | `cpp/repair` | Closes or holds back inline syntax that is still open at the end of a stream. Text in, text out. Copied without changes apart from the namespace, so that a later upstream version can replace it; nitro-specific choices live in `cpp/core/StreamView.cpp`. Licences in `cpp/repair/` and `THIRD_PARTY_NOTICES.md`. |
+| RaTeX `0.1.16` (MIT) | `ios/MarkdownMathAttachment.swift`, `android/.../MarkdownMathSpan.kt` | Lays out and draws TeX formulas inside the native text view, with the KaTeX fonts. The app build downloads it: Swift Package Manager on iOS, Maven Central on Android. On Android the build also downloads `kotlinx-serialization-json` 1.8.1, a workaround for margelo/nitro-ui#943. Keep the two pins on the same version. |
 
 ## Evaluated and not shipped
 
@@ -23,4 +24,3 @@ C++ JSON writer plus `JSON.parse` on the JavaScript side.
 | syntect | Rejected. Highlighting stays on `defaultHighlighter` / `CodeHighlighter` so themes stay in JavaScript. |
 
 Incremental parse and UTF-16 offset math stay in-tree.
-Do not describe `astTransform` as a parser-plugin syntax extension.

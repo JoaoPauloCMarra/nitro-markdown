@@ -23,6 +23,7 @@ Both entry points need the native module. They do not run on Node.js or on the w
 - [Themes and styles](#themes-and-styles)
 - [Code highlighting](#code-highlighting)
 - [Errors](#errors)
+- [Types](#types)
 
 ## `<Markdown>`
 
@@ -125,6 +126,7 @@ Ranges are JavaScript UTF-16 units. A range inside a surrogate pair, a negative 
 | Function | Returns | Description |
 | --- | --- | --- |
 | `parseMarkdown(text)` | `MarkdownNodeWithSourceOffsets` | Parses with the default options. |
+| `parseMarkdown(text, options)` | Depends on `options` | The same as `parseMarkdownWithOptions`. |
 | `parseMarkdownWithOptions(text, options)` | `MarkdownNode` | Parses with `ParserOptions`. With a literal `sourceOffsets: false` the type has no `beg` and `end`. |
 | `parseMarkdownSession(session, options?)` | `MarkdownNode` | Parses the text of a session. |
 | `extractPlainText(text)` | `string` | The text without Markdown syntax. |
@@ -133,7 +135,7 @@ Ranges are JavaScript UTF-16 units. A range inside a surrogate pair, a negative 
 | `getFlattenedText(node)` | `string` | The text of a tree, with line breaks between blocks. |
 | `stripSourceOffsets(node)` | `MarkdownNode` | A copy without `beg` and `end`. |
 
-All of them throw `MarkdownError`. `MAX_PARSE_INPUT_LENGTH` is the input limit in UTF-8 bytes.
+The parse and extract functions throw `MarkdownError`. The three AST helpers throw `invalid_ast` for a tree that is not valid: a cycle, nesting deeper than 256, more than 100,000 nodes, or more than 64 MiB of strings. `MAX_PARSE_INPUT_LENGTH` is the input limit in UTF-8 bytes.
 
 ## `ParserOptions`
 
@@ -260,7 +262,7 @@ Renderers are called for block nodes. An inline node inside a block of text draw
 | `minimalMarkdownTheme` | No spacing, no surfaces. Used by `stylingStrategy="minimal"`. |
 | `mergeThemes(base, partial)` | A complete theme from a base and the keys that you change. |
 
-Types: `MarkdownTheme`, `PartialMarkdownTheme`, `NodeStyleOverrides`, `MarkdownNodeStyle`, `MarkdownTextStyle`, `MarkdownLayoutStyle`, `MarkdownFontWeight`, `StylingStrategy`. The tokens are in the [theming guide](theming.md).
+Types: `MarkdownTheme`, `PartialMarkdownTheme`, `NodeStyleOverrides`, `MarkdownNodeStyle`, `MarkdownViewStyle`, `MarkdownTextStyle`, `MarkdownLayoutStyle`, `MarkdownFontWeight`, `StylingStrategy`. The tokens are in the [theming guide](theming.md).
 
 ## Code highlighting
 
@@ -279,7 +281,7 @@ Types: `MarkdownTheme`, `PartialMarkdownTheme`, `NodeStyleOverrides`, `MarkdownN
 | `input_too_complex` | The AST is above 100,000 nodes or 64 MiB of JSON, or the flattened text is too large. |
 | `parse_failed` | The native parser failed. |
 | `invalid_json` | The native output could not be read. |
-| `invalid_ast` | The AST is nested too deep, or a `sourceAst` is not a valid tree (`source: "render"`). |
+| `invalid_ast` | The AST is nested too deep, a `sourceAst` is not a valid tree, or an AST helper reads too large a tree (`source: "render"`). |
 | `native_unavailable` | The native module is not linked. Build the app again. |
 | `buffer_limit` | A session write is above the buffer limit. |
 | `invalid_range` | A session range is not valid. |
@@ -287,3 +289,20 @@ Types: `MarkdownTheme`, `PartialMarkdownTheme`, `NodeStyleOverrides`, `MarkdownN
 | `extraction_failed` | Reserved. Not produced in this release. |
 
 `source` is `"parse"`, `"extract"`, `"session"` or `"render"`.
+
+## Types
+
+All of these are exported from `nitro-markdown`. The AST and parser types are also exported from `nitro-markdown/headless`.
+
+| Group | Types |
+| --- | --- |
+| AST | `MarkdownNode`, `MarkdownNodeWithSourceOffsets`, `MarkdownNodeWithoutSourceOffsets`, `MarkdownNodeType`, `HeadingLevel`, `TableCellAlign` |
+| Parser | `ParserOptions`, `MarkdownParser` (the native object) |
+| Errors | `MarkdownErrorCode`, `MarkdownErrorSource`, `MarkdownErrorPhase` |
+| `<Markdown>` | `MarkdownProps`, `MarkdownPlugin`, `AstTransform`, `MarkdownParseCompleteResult`, `ParseCacheStats`, `MarkdownVirtualizationOptions`, `LinkPressHandler`, `TableOptions`, `UrlSafetyOptions` |
+| Streaming | `MarkdownStreamProps`, `MarkdownStreamRenderProps`, `MarkdownStreamState`, `MarkdownStreamSourceAstStatus`, `MarkdownStreamSourceAstDisabledReason`, `UseMarkdownStreamStateOptions`, `MarkdownSession`, `MarkdownSessionController`, `StreamViewRequest`, `StreamBlockMode` |
+| Custom renderers | `CustomRenderers`, `CustomRenderer`, `MarkdownRenderers`, `CustomRendererProps`, `CustomRendererPropsByNode`, `BaseCustomRendererProps`, `EnhancedRendererProps`, `NodeRendererProps`, and one props type per node: `HeadingRendererProps`, `LinkRendererProps`, `ImageRendererProps`, `CodeBlockRendererProps`, `InlineCodeRendererProps`, `ListRendererProps`, `TaskListItemRendererProps`, `MathRendererProps` |
+| Context | `MarkdownContextValue`, `AlertKind` |
+| Text views | `MarkdownTextViewProps`, `MarkdownTextRun`, `MarkdownTextAlign`, `MarkdownBaseline`, `TextAttributes`, `TextBlock` |
+| Themes | `MarkdownTheme`, `PartialMarkdownTheme`, `NodeStyleOverrides`, `MarkdownNodeStyle`, `MarkdownViewStyle`, `MarkdownTextStyle`, `MarkdownLayoutStyle`, `MarkdownFontWeight`, `StylingStrategy` |
+| Code highlighting | `CodeHighlighter`, `HighlightedToken`, `TokenType` |

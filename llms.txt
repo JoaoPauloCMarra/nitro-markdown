@@ -12,7 +12,6 @@ Facts to know before you write code with this package:
 - `styles` entries are `{ ...textKeys, layout, style }`. Text keys are `color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor`.
 - `onLinkPress(href)` returns `false` to stop the built-in handler, which opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs.
 - Failures are `MarkdownError` objects with stable `code` and `source` fields. `<Markdown>` reports them through `onError(error, phase, pluginName?)`.
-- After a change to a `*.nitro.ts` file, run `bun run codegen`. Do not edit `packages/nitro-markdown/nitrogen/generated`.
 
 ## Docs
 
@@ -32,6 +31,6 @@ Facts to know before you write code with this package:
 ## Optional
 
 - [Contributing](CONTRIBUTING.md): repository layout, commands and tests. In the repository only.
-- [AGENTS.md](AGENTS.md): rules for agents that change this repository. In the repository only.
+- [AGENTS.md](AGENTS.md): rules for agents that change this repository, such as `bun run codegen` after a `*.nitro.ts` change. In the repository only.
 - [Native libraries](docs/native-libraries.md): the native libraries in use and the ones that were rejected.
-- [Incremental parsing design](docs/design/incremental-parsing.md): how a stream reuses AST nodes.
+- [Incremental parsing design](docs/design/incremental-parsing.md): a proposal, not implemented: parse only the new end of a stream, from md4c checkpoints.
