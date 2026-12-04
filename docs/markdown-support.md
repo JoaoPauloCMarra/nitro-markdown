@@ -2,7 +2,7 @@
 
 The parser reads [CommonMark](https://spec.commonmark.org/) and, with `options.gfm`, [GitHub Flavored Markdown](https://github.github.com/gfm/). This page lists what each construct does, the option that turns it on, and the edge cases.
 
-Every case on this page has a test in the conformance corpus (`packages/nitro-markdown/src/__fixtures__/conformance-corpus.json`) and a page in the Edge demo of the example app.
+Every case on this page has a test in the [conformance corpus](https://github.com/JoaoPauloCMarra/nitro-markdown/blob/main/packages/nitro-markdown/src/__fixtures__/conformance-corpus.json) and a page in the Edge demo of the example app.
 
 ## Options at a glance
 

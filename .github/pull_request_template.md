@@ -10,4 +10,4 @@
 
 - <One user-visible change per line, most important first, 8 bullets or fewer.>
 
-Full notes: [CHANGELOG](../blob/main/CHANGELOG.md)
+Full notes: [CHANGELOG](https://github.com/JoaoPauloCMarra/nitro-markdown/blob/main/CHANGELOG.md)

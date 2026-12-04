@@ -1,8 +1,6 @@
 # Headless parsing
 
-Use the `nitro-markdown/headless` export when you need AST data,
-plain-text extraction, indexing, validation, or tests **without rendering UI**.
-It pulls in the native parser only — no React components.
+The `nitro-markdown/headless` entry gives you the AST and plain text without the renderer. Use it for search indexes, validation and pre-parsing. It imports the native parser and no React components.
 
 ```ts
 import {
@@ -19,70 +17,50 @@ const gfmText = extractPlainTextWithOptions("| A |\n|---|\n| B |", {
   gfm: true,
 });
 
-// Search / indexing — skip source offsets natively for a smaller, faster AST.
+// For a search index: no source offsets, so the AST is smaller.
 const lean = parseMarkdownWithOptions(doc, { sourceOffsets: false });
 ```
 
-`sourceOffsets` is optional. The public default is `true` for compatibility, so
-`parseMarkdown()` returns nodes with JavaScript UTF-16 `beg`/`end` ranges. Use a
-literal `{ sourceOffsets: false }` for a lean headless AST when your code does
-not map nodes back to the original source. This option is not needed for the
-ordinary `<Markdown>` component: its safe string-render fast path selects it
-internally.
+The headless entry still needs the native iOS or Android module. It does not run on Node.js, on a server or on the web.
 
-`parseMarkdown`, `parseMarkdownWithOptions`, `extractPlainText`, and
-`extractPlainTextWithOptions` throw typed `MarkdownError`s (stable `code` and
-`source` fields) when the Nitro module is unavailable, native parsing fails, or
-native output is invalid JSON. Catch these errors at your application boundary.
-The headless entry removes React rendering, but still requires the package's
-native iOS or Android runtime; it does not run on Node.js, servers, or web.
+## Source offsets
 
-> **Input bounds.** Inputs larger than `options.maxInputLength` (default
-> 10,485,760 UTF-8 bytes) are rejected with a typed `input_too_large` error
-> before any native call. The native parser enforces the same hard cap in
-> bytes, plus AST budgets (100,000 nodes, 64 MiB of
-> AST JSON). A document inside the byte cap that exceeds a budget fails with
-> `input_too_complex`.
+`sourceOffsets` is `true` by default, so every node has `beg` and `end`: JavaScript UTF-16 indices that you can pass to `String.slice`, also for accented text and emoji. Streaming and incremental rendering need them to reuse nodes.
 
-> **Extraction fallback.** If native plain-text extraction fails,
-> `extractPlainText*` falls back to parsing the text and flattening the AST in
-> JavaScript (`getFlattenedText`). In development builds the native failure is
-> logged with `console.warn`. If that parse also fails, the call throws the
-> parse error (`source: "parse"`). The `extraction_failed` code and the
-> `"extract"` source are reserved and are not produced in this release.
+When your code never maps a node back to the source, pass `{ sourceOffsets: false }`. The native parser then does not build the offset map, and less JSON crosses JSI. This is cheaper than `stripSourceOffsets`, which removes the fields after the full tree is parsed. `<Markdown>` makes this choice itself; you do not need the option there.
 
-> **Tip:** for one-shot parses that never map a node back to the source text,
-> pass `{ sourceOffsets: false }`. The native parser skips building the UTF-16
-> offset map entirely, omits the `beg`/`end` fields, and shrinks the JSON
-> crossing JSI and the work `JSON.parse` does — and it is cheaper than
-> `stripSourceOffsets`, which only removes them _after_ the full tree has been
-> serialized and parsed. Keep the default for streaming/incremental rendering,
-> which relies on offsets to reuse nodes. Enabled offsets are JavaScript UTF-16
-> indices and can be passed directly to `String.slice`, including for accented
-> text and emoji.
+## Errors
+
+`parseMarkdown`, `parseMarkdownWithOptions`, `extractPlainText` and `extractPlainTextWithOptions` throw `MarkdownError`, with stable `code` and `source` fields, when the native module is not available, the native parse fails, or the native output is not valid JSON. Catch the error at the boundary of your app.
+
+- Input above `options.maxInputLength` (default 10,485,760 UTF-8 bytes) fails with `input_too_large` before the native call. The native parser applies the same limit in bytes.
+- A document inside the byte limit that has more than 100,000 nodes or 64 MiB of AST JSON fails with `input_too_complex`.
+
+When native plain-text extraction fails, `extractPlainText` and `extractPlainTextWithOptions` parse the text and flatten the AST in JavaScript (`getFlattenedText`). A development build logs the native failure with `console.error`. When that parse also fails, the call throws the parse error (`source: "parse"`). This release does not produce the `extraction_failed` code or the `"extract"` source; they are reserved.
 
 ## API
 
-| Function                                     | Returns        | Description                          |
-| -------------------------------------------- | -------------- | ------------------------------------ |
-| `parseMarkdown(text)`                        | `MarkdownNodeWithSourceOffsets` | Parse with default options and UTF-16 source ranges. |
-| `parseMarkdownWithOptions(text, options)`    | `MarkdownNode` | Parse with explicit `ParserOptions`; a literal `sourceOffsets: false` returns `MarkdownNodeWithoutSourceOffsets`. |
-| `extractPlainText(text)`                     | `string`       | Strip Markdown to plain text.        |
-| `extractPlainTextWithOptions(text, options)` | `string`       | Plain text with explicit options.    |
+| Function | Returns | Description |
+| --- | --- | --- |
+| `parseMarkdown(text)` | `MarkdownNodeWithSourceOffsets` | Parse with the default options. |
+| `parseMarkdown(text, options)` | Depends on `options` | The same as `parseMarkdownWithOptions`. |
+| `parseMarkdownWithOptions(text, options)` | `MarkdownNode` | Parse with `ParserOptions`. A literal `sourceOffsets: false` gives `MarkdownNodeWithoutSourceOffsets`; `true` or no value gives `MarkdownNodeWithSourceOffsets`. |
+| `extractPlainText(text)` | `string` | The text without Markdown syntax. |
+| `extractPlainTextWithOptions(text, options)` | `string` | The same, with `ParserOptions`. |
 
 ### AST helpers
 
-| Helper                     | Description                                                             |
-| -------------------------- | ----------------------------------------------------------------------- |
-| `getTextContent(node)`     | Concatenated text of a node.                                            |
-| `getFlattenedText(node)`   | Flattened text of an entire tree.                                       |
-| `stripSourceOffsets(node)` | Remove `beg`/`end` source offsets (smaller payloads, stable snapshots). |
+These functions do not parse. They throw `invalid_ast` for a tree that is not valid: a cycle, nesting deeper than 256, more than 100,000 nodes, or more than 64 MiB of strings.
+
+| Helper | Description |
+| --- | --- |
+| `getTextContent(node)` | The text of one node and its children. |
+| `getFlattenedText(node)` | The text of a whole tree, with normalized spacing. |
+| `stripSourceOffsets(node)` | A copy without `beg` and `end`, for smaller payloads and stable snapshots. |
 
 ## The AST
 
-`parseMarkdown` returns a `MarkdownNode` tree. Each node has a `type`, optional
-`children`, and type-specific fields (`content`, `level`, `href`, `language`,
-`ordered`, `checked`, …):
+`parseMarkdown` returns a tree of `MarkdownNode`. Each node has a `type`, optional `children`, and the fields of its type (`content`, `level`, `href`, `language`, `ordered`, `checked` and others):
 
 ```ts
 {
@@ -93,17 +71,14 @@ native iOS or Android runtime; it does not run on Node.js, servers, or web.
 }
 ```
 
-Parsed nodes are mutable by default for compatibility. Pass
-`freezeAst: true` to freeze each node and nested `children` array before it is
-exposed. The parser validates the tree and rejects cycles in either mode.
+The nodes are mutable by default. With `freezeAst: true`, every node and every `children` array is frozen before you get it.
 
-## Why headless?
+## Uses
 
-- **Search / indexing** — extract plain text for full-text search.
-- **Validation** — assert document structure in tests without a renderer.
-- **Shared application logic** — the same AST shape can drive native and custom UIs.
-- **Pre-parsing** — parse once, then pass the result to `<Markdown sourceAst>`
-  (see the [README](../README.md#headless-parsing)) to skip parsing on render.
+- Search and indexing: plain text for full-text search.
+- Validation: check the structure of a document in on-device tests, without a renderer.
+- Shared logic: one AST can drive the built-in renderer and your own UI.
+- Pre-parsing: parse one time, then give the AST to `<Markdown sourceAst>` (see the [README](../README.md#headless-parsing)), so the render does not parse again.
 
 ## See also
 

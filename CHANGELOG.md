@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 Releases before `0.1.0` were published as [`react-native-nitro-markdown`](https://github.com/JoaoPauloCMarra/react-native-nitro-markdown/blob/main/CHANGELOG.md). This package continues from `react-native-nitro-markdown` `0.18.0`.
 
-## [0.1.0] - 2026-12-03
+## [Unreleased]
+
+### Added
+
+- The type `MarkdownViewStyle`, the type of the `style` prop of `<Markdown>` and of `MarkdownNodeStyle.style`.
+
+## [0.1.0] - 2026-12-04
 
 First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, headless API, sessions and streaming are the same as in `react-native-nitro-markdown` `0.18.0`. The renderer is new.
 
@@ -45,7 +51,6 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - Plain-text extraction leaves out a trailing `{#id}` of a heading.
 - iOS: a tap within 10 points of a link counts as a tap on it, so a short link such as a footnote number can be pressed.
 - Android: raised and lowered text in a text view with the natural line height is not clipped.
-
 - `virtualization.followEnd`: a virtualized document keeps its end in view while it grows, as a chat does, until the user drags the list.
 - The package holds its guides: `docs/` (API reference, Markdown support, theming, streaming, headless) and `llms.txt`, an index for AI assistants.
 
@@ -81,3 +86,6 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - Text follows the OS text size setting (Dynamic Type on iOS, font scale on Android), with the line height. A change of the setting while the app runs applies to text that is set after it.
 - `MarkdownTextView` and `TextBlockView` take `selectable`.
 - Links open through `Linking` from `nitro-ui-core`, with the same URL allowlist (`http:`, `https:`, `mailto:`, `tel:`, `sms:`).
+
+[Unreleased]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/JoaoPauloCMarra/nitro-markdown/releases/tag/v0.1.0

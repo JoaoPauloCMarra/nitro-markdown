@@ -1,9 +1,9 @@
 # Streaming
 
-`MarkdownStream` renders Markdown **as it arrives** — token-by-token LLM output,
-chat messages, or any append-only text. Append-only plain text and fenced-code
-content take a fast incremental path; structural changes re-parse with stable
-AST node reuse (see [How incremental parsing works](#how-incremental-parsing-works)).
+`MarkdownStream` renders Markdown while it arrives: LLM output token by token,
+chat messages, or any text that grows at the end. Plain text and code added at
+the end take a fast path without a parse. Other changes parse again and keep
+the unchanged AST nodes (see [How incremental parsing works](#how-incremental-parsing-works)).
 
 ```tsx
 import { useEffect } from "react";
@@ -20,7 +20,7 @@ export function ChatMessage({ text }: { text: string }) {
   }, [session, text]);
 
   return (
-    <MarkdownStream session={session} updateStrategy="raf" incrementalParsing />
+    <MarkdownStream session={session} updateStrategy="raf" />
   );
 }
 ```
@@ -40,10 +40,10 @@ session.getSession().append("**world**");
 
 `MarkdownStream` batches append-only updates. Choose how it flushes:
 
-| `updateStrategy` | Use when                                                    |
-| ---------------- | ----------------------------------------------------------- |
-| `"raf"`          | Smooth visual streaming (flush per animation frame).        |
-| `"interval"`     | Bound update frequency — pair with `updateIntervalMs={50}`. |
+| `updateStrategy` | Use when |
+| --- | --- |
+| `"raf"` | Smooth streaming: at most one render per frame. |
+| `"interval"` (default) | A fixed render rate, set with `updateIntervalMs` (default 50). |
 
 Pass the controller from `useMarkdownSession()` directly. Use
 `session.getSession()` only when another API needs the raw native session.
@@ -74,18 +74,16 @@ To keep the newest text in view while it arrives, render the stream in a list th
 
 `MarkdownStream` avoids full-buffer re-parsing only for the two safe fast paths:
 
-- **Trailing plain text** — appends that only extend the final text node are
+- Trailing plain text: appends that only extend the final text node are
   merged into the existing AST without calling the parser. If the last line of
   the previous text could start a block once more text arrives (a lone `*`,
   `+`, `-`, `#`, or an ordinal such as `1.`), the append is re-parsed instead.
-- **Fenced code content** — appends inside an open fenced code block are
+- Fenced code content: appends inside an open fenced code block are
   appended to the code text node.
 
-Everything else (new blocks, emphasis, links, tables, closing fences, …) is
-re-parsed and then diffed so stable nodes keep their identity (`reuseStableAstNodes`).
-The fast paths are covered by deterministic call-count tests in
-`src/__tests__/markdown-stream.test.ts` — a plain-text append never re-parses,
-a structural append always does.
+Everything else (new blocks, emphasis, links, tables, closing fences) is parsed
+again, and the unchanged nodes keep their identity. Unit tests count the parser
+calls: a plain-text append never parses, and a structural append always does.
 
 `MarkdownStream` reads only the changed range when a batch ends at the end of
 the buffer and starts either at the previous end (an append) or at offset 0 (a
@@ -250,15 +248,15 @@ const { text, sourceAst, sourceAstStatus } = useMarkdownStreamState({
 });
 ```
 
-`sourceAst` is available when the stream can safely reuse Nitro's parsed AST.
+`sourceAst` is available when the stream can safely reuse the parsed AST.
 When the `session` prop changes, the hook reads the new session in the same
 render, so it never returns the previous session's text or AST and the default
 `MarkdownStream` does not render an empty frame. If the new session cannot be
 read, the hook returns empty text with `sourceAstStatus: "disabled"` and
 `sourceAstDisabledReason: "initializing"` instead of the previous session's state.
 When a `beforeParse` plugin is present, `sourceAstStatus` becomes `"disabled"`,
-`sourceAstDisabledReason` is `"beforeParse-plugin"`, and `sourceAst` is omitted —
-render from `text` so the full plugin pipeline can run.
+`sourceAstDisabledReason` is `"beforeParse-plugin"`, and `sourceAst` is omitted.
+Render from `text` so the full plugin pipeline can run.
 
 Parser failures call `onError(error, "parse")`. A failed update retains the last
 valid text and AST for that session. If the initial parse fails, `sourceAstStatus` is `"disabled"`,

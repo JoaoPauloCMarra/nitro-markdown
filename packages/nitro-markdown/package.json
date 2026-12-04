@@ -1,7 +1,7 @@
 {
   "name": "nitro-markdown",
   "version": "0.1.0",
-  "description": "Native Markdown parser and renderer for NitroUI: CommonMark + GFM, streaming, and a headless AST, powered by md4c",
+  "description": "Native Markdown parser and renderer for NitroUI on iOS and Android: CommonMark, GFM, math, streaming and a headless AST.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -59,7 +59,11 @@
     "streaming",
     "llm",
     "chat",
-    "syntax-highlighting"
+    "syntax-highlighting",
+    "ios",
+    "android",
+    "math",
+    "katex"
   ],
   "repository": {
     "type": "git",
