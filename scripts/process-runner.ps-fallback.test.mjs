@@ -61,9 +61,10 @@ test("Node identity fallback accepts commands that exit before identity capture"
 test("a child's own death signal is not reported as an interruption", async () => {
   if (process.platform === "win32") return;
 
+  // A shell, not Bun: Bun's crash handler catches its own SIGSEGV and hangs on Linux.
   const result = await runProcess({
-    command: process.execPath,
-    args: ["-e", "process.kill(process.pid, 'SIGSEGV')"],
+    command: "sh",
+    args: ["-c", "kill -SEGV $$"],
     timeoutMs: 5_000,
     killGraceMs: 80,
     stdio: "ignore",
