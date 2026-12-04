@@ -167,7 +167,7 @@ function validateReleaseDocs(version) {
   assertTextIncludes(
     rootReadmePath,
     "README sourceAst behavior",
-    "When `sourceAst` is provided, `beforeParse` plugins are skipped",
+    "With `sourceAst`, `beforeParse` plugins do not run",
   );
   assertTextIncludes(rootReadmePath, "README headless API", "parseMarkdownWithOptions");
 

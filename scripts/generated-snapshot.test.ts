@@ -4,6 +4,7 @@ import {
   readFile,
   readdir,
   rm,
+  rmdir,
   stat,
   symlink,
   unlink,
@@ -211,12 +212,19 @@ describe("generated directory snapshots", () => {
 
   test("rejects deep trees and oversized symlink payloads within bounded setup", async () => {
     const { parent, directory } = await createFixture();
+    const nested: string[] = [];
     let current = directory;
     for (let index = 0; index < 260; index += 1) {
       current = join(current, "d");
       await mkdir(current);
+      nested.push(current);
     }
-    await expect(snapshotDirectory(parent, "generated")).rejects.toThrow();
+    try {
+      await expect(snapshotDirectory(parent, "generated")).rejects.toThrow();
+    } finally {
+      // Bottom-up: a recursive rm of this tree takes about 4 s on macOS, close to the hook timeout.
+      for (const path of nested.reverse()) await rmdir(path);
+    }
 
     const snapshot = await snapshotDirectory(parent, "generated").catch(() => ({
       exists: true,
