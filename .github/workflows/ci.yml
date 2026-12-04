@@ -9,8 +9,7 @@ on:
 
 env:
   TZ: UTC
-  BUN_VERSION: "1.4.4"
-  NODE_VERSION: "24"
+  BUN_VERSION: "1.4.5"
 
 permissions:
   contents: read
@@ -30,12 +29,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -65,4 +58,5 @@ jobs:
         env:
           CC: clang
           CXX: clang++
-        run: bun run check:ci
+        # --bun runs every tool on Bun, including CLIs whose shebang names node.
+        run: bun --bun run check:ci

@@ -37,13 +37,13 @@
     "lint:fix": "bunx eslint src --fix --ignore-pattern 'src/**/__tests__/**' --ignore-pattern 'src/**/*.nitro.ts'",
     "typecheck": "tsc --noEmit",
     "test": "bun test --isolate src",
-    "prepack": "node scripts/sync-package-docs.cjs prepare",
-    "postpack": "node scripts/sync-package-docs.cjs cleanup",
-    "test:cpp": "node scripts/test-cpp.cjs",
-    "test:cpp:sanitizers": "node scripts/test-cpp.cjs --sanitizers && node scripts/test-cpp.cjs --tsan",
-    "test:cpp:tsan": "node scripts/test-cpp.cjs --tsan",
-    "test:cpp:perf": "node scripts/test-cpp.cjs --perf",
-    "test:cpp:coverage": "node scripts/test-cpp.cjs --coverage --min-lines=90"
+    "prepack": "bun scripts/sync-package-docs.cjs prepare",
+    "postpack": "bun scripts/sync-package-docs.cjs cleanup",
+    "test:cpp": "bun scripts/test-cpp.cjs",
+    "test:cpp:sanitizers": "bun scripts/test-cpp.cjs --sanitizers && bun scripts/test-cpp.cjs --tsan",
+    "test:cpp:tsan": "bun scripts/test-cpp.cjs --tsan",
+    "test:cpp:perf": "bun scripts/test-cpp.cjs --perf",
+    "test:cpp:coverage": "bun scripts/test-cpp.cjs --coverage --min-lines=90"
   },
   "keywords": [
     "nitro-ui",
