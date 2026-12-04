@@ -8,9 +8,18 @@ Releases before `0.1.0` were published as [`react-native-nitro-markdown`](https:
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+Breaking changes: None.
+
 ### Added
 
 - The type `MarkdownViewStyle`, the type of the `style` prop of `<Markdown>` and of `MarkdownNodeStyle.style`.
+
+### Changed
+
+- The guides in the package are corrected. `SECURITY.md` lists the peer dependency ranges, RaTeX and the Android `kotlinx-serialization-json` download. The headless guide gives the errors of the AST helpers and says that a development build logs a native extraction failure with `console.error`. The API reference lists every exported type.
+- The package description and keywords name iOS, Android and math.
 
 ## [0.1.0] - 2026-12-04
 
@@ -87,5 +96,6 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `MarkdownTextView` and `TextBlockView` take `selectable`.
 - Links open through `Linking` from `nitro-ui-core`, with the same URL allowlist (`http:`, `https:`, `mailto:`, `tel:`, `sms:`).
 
-[Unreleased]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JoaoPauloCMarra/nitro-markdown/releases/tag/v0.1.0
