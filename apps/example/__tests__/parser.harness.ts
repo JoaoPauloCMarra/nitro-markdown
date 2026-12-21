@@ -70,7 +70,7 @@ describe('native session', () => {
     await waitFor(() => expect(events).toEqual([[0, 5], [5, 11], [0, 5], [0, 3]]))
     unsubscribe()
     session.append('!')
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise<void>((resolve) => setTimeout(resolve, 50))
     expect(events.length).toBe(4)
     session.dispose()
   })

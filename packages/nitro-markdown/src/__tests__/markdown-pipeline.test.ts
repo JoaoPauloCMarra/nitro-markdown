@@ -273,8 +273,8 @@ describe("Markdown plugin pipeline", () => {
     ["sets no anchor without followEnd", {}, undefined, 0],
   ])("%s", (_name, virtualization, anchorItem, endRows) => {
     const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation();
-    const createListDataSource = renderer_.createListDataSource as unknown as jest.Mock;
-    createListDataSource.mockClear();
+    const ListDataSource = renderer_.ListDataSource as unknown as jest.Mock;
+    ListDataSource.mockClear();
 
     try {
       let renderer: ReactTestRenderer | undefined;
@@ -286,12 +286,12 @@ describe("Markdown plugin pipeline", () => {
 
       const list = renderer!.root.findByType("List" as never);
       expect(list.props.anchorItem).toEqual(anchorItem);
-      const source = createListDataSource.mock.results.at(-1)!.value as { replaceData: jest.Mock };
+      const source = ListDataSource.mock.results.at(-1)!.value as { replaceData: jest.Mock };
       const rows = source.replaceData.mock.calls.at(-1)![0] as { type: string }[];
       expect(rows.filter((row) => row.type === "end")).toHaveLength(endRows);
       expect(rows.at(-1)!.type).toBe(endRows === 1 ? "end" : "block");
       // A row type with no comparator counts as changed in every snapshot.
-      const config = createListDataSource.mock.calls.at(-1)![0] as {
+      const config = ListDataSource.mock.calls.at(-1)![0] as {
         isContentEqualByType: { end: () => boolean };
       };
       expect(config.isContentEqualByType.end()).toBe(true);

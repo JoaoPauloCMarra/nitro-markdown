@@ -27,18 +27,18 @@
     "example:ios": "bun run --cwd apps/example ios",
     "example:android": "bun run --cwd apps/example android",
     "example:ios:build": "bun run --cwd apps/example ios --build-only --release",
-    "example:android:assemble": "bun run --cwd apps/example android --build-only --release",
+    "example:android:assemble": "GRADLE_OPTS=\"$GRADLE_OPTS -Dorg.gradle.configuration-cache=false\" bun run --cwd apps/example android --build-only --release",
     "example:test:ios": "bun run --cwd apps/example test --platform ios",
     "example:test:android": "bun run --cwd apps/example test --platform android",
     "example:typecheck": "bun run --cwd apps/example typecheck"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
-    "eslint": "^10.16.0",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.0.1",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.6",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
-    "typescript-eslint": "^8.48.0"
+    "typescript-eslint": "^8.77.0"
   },
   "packageManager": "bun@1.4.5"
 }

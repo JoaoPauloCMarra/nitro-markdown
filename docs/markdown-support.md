@@ -54,7 +54,7 @@ Every case on this page has a test in the [conformance corpus](https://github.co
 Tables need `options.gfm`.
 
 - Each column starts at the width of its longest word and shares the spare width in proportion to its longest cell.
-- When the columns do not fit, the table scrolls sideways on iOS. On Android the table fits its width and long words can break, because NitroUI `ScrollView` is vertical there ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)).
+- When the columns do not fit, the table scrolls sideways on iOS. On Android the table does not scroll sideways yet: it fits its width and long words can break.
 - `tableOptions.minColumnWidth` sets the narrowest column (default 60).
 - A table can start on the line after a paragraph, with no blank line between them.
 - `<br>` in a cell breaks the line. `\|` is a pipe, also inside inline code.

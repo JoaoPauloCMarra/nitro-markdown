@@ -24,7 +24,7 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 - **Themes, per-node styles and custom block renderers.**
 - **Large documents** render in a native `List`.
 
-> Status: `0.1.x` targets NitroUI `0.3.x`, which is pre-1.0. Expect breaking changes on minor versions.
+> Status: `0.2.x` targets NitroUI `0.7.x`, which is pre-1.0. Expect breaking changes on minor versions.
 
 ## Contents
 
@@ -47,21 +47,22 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 ## Install
 
 ```bash
-bun add nitro-markdown
+bun add nitro-markdown nitro-links@0.7
 ```
 
 Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
 
-NitroUI, `nitro-core` and React are peer dependencies. The package uses the copies in your app, so the app keeps one NitroUI runtime.
+NitroUI, `nitro-links`, `nitro-core` and React are peer dependencies. The package uses the copies in your app, so the app keeps one NitroUI runtime.
 
 | Requirement | Version |
 | --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.3.x` |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.7.x` |
+| `nitro-links` | `0.7.x` |
 | `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
 | `react` | `19.3.0` |
 | Platforms | iOS and Android. Web is not supported. |
 
-Each NitroUI release depends on one exact `nitro-core` build, and the native code of this package is generated against that build. NitroUI 0.3.0 uses the build in the table. If a later 0.3 release moves to another build, use a release of this package that lists that build.
+Each NitroUI release depends on one exact `nitro-core` build, and the native code of this package is generated against that build. NitroUI 0.7.0 uses the build in the table. If a later 0.7 release moves to another build, use a release of this package that lists that build.
 
 ## Quick start
 
@@ -274,7 +275,7 @@ Inline nodes inside a block of text (`text`, `bold`, `italic`, `link`, `code_inl
 
 ## Links and images
 
-- The built-in link handler opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs, through `Linking` from `nitro-ui-core`.
+- The built-in link handler opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:` URLs, through `Linking` from `nitro-links`.
 - `onLinkPress` receives the original href, which is not validated. Return `false` for a link that you handle. Return `true` or nothing, and the validated handler opens it.
 - Remote images load by default. For content that you do not trust, set `imageOptions={{ remoteImages: "deny" }}` or `imageOptions={{ allowedHosts: ["example.com"] }}`.
 - An image draws at its own size and shrinks to the width of its parent. It shows its alt text while it loads and when it fails.
@@ -302,7 +303,7 @@ Parser, session and render failures throw or report a `MarkdownError` with stabl
 - Custom renderers for inline nodes are not called inside a block of text (see [Custom renderers](#custom-renderers)).
 - HTML is a subset. CSS (`style`, `class`), forms, `colspan`, `rowspan` and embedded media (`<video>`, `<iframe>`, `<svg>`) are not drawn. Their text shows.
 - A press on a footnote reference opens the note under the text. It does not scroll to the notes at the end, because NitroUI has no scroll command.
-- On Android a table does not scroll sideways, because NitroUI `ScrollView` is vertical there ([margelo/nitro-ui#904](https://github.com/margelo/nitro-ui/issues/904)). The table fits its width and long words can break.
+- On Android a table does not scroll sideways yet. The table fits its width and long words can break.
 - Display math that shares its lines with text follows the Markdown block rules. Put `$$ … $$` on its own lines.
 
 ## Documentation

@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 0.1.x   | Yes       |
+| 0.2.x   | Yes       |
 
 Only the latest minor release line gets security fixes.
 
@@ -22,7 +22,7 @@ Apps often render Markdown that they do not trust: LLM output, chat messages, us
 
 ### Links and images
 
-- The built-in link handler checks the URL before it calls `Linking` from `nitro-ui-core`. It opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:`. It never opens other schemes, such as `javascript:`, `data:`, `file:` or `intent:`.
+- The built-in link handler checks the URL before it calls `Linking` from `nitro-links`. It opens only `http:`, `https:`, `mailto:`, `tel:` and `sms:`. It never opens other schemes, such as `javascript:`, `data:`, `file:` or `intent:`.
 - A custom `onLinkPress` receives the original href, which is not validated and can have an unsafe scheme. Return `false` only for links that you handle. Return `true` or nothing, and the validated handler opens the link. Never pass an untrusted href to `Linking.openURL` without a check of its scheme.
 - Remote images (`http:` and `https:` only) load by default. For untrusted Markdown in an app that must not make requests to unknown hosts, set `imageOptions={{ remoteImages: "deny" }}`, or limit the hosts with `imageOptions={{ allowedHosts: [...] }}`. An empty host list denies every host. These rules apply to the built-in image renderer. A custom renderer is the app's responsibility.
 - Raw HTML becomes AST nodes only with `options.html` (default `false`). The package never runs HTML or scripts and opens no web view.
@@ -31,7 +31,7 @@ Apps often render Markdown that they do not trust: LLM output, chat messages, us
 
 - Vendored native code: `cpp/nitromd/` (md4c, MIT). `cpp/nitromd/UPSTREAM.md` records the upstream revision and the local changes. An upstream security fix needs an update of the vendored copy.
 - RaTeX `0.1.16` draws math formulas. The app build downloads it: Swift Package Manager on iOS, Maven Central on Android. The version is exact on both platforms. On Android the build also downloads `kotlinx-serialization-json` 1.8.1.
-- Peer dependencies: `nitro-core` (one exact build), `nitro-ui-core` and `nitro-ui-renderer` (`0.3.x`), and React `19.3.0`. The app supplies them. See the compatibility table in `README.md`.
+- Peer dependencies: `nitro-core` (one exact build), `nitro-ui-core` and `nitro-ui-renderer` (`0.7.x`), `nitro-links` (`0.7.x`), and React `19.3.0`. The app supplies them. See the compatibility table in `README.md`.
 
 ## Reporting a vulnerability
 

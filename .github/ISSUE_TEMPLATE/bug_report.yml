@@ -56,8 +56,8 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Include nitro-markdown, nitro-ui-renderer, nitro-ui-core, nitro-core, and OS/toolchain versions.
-      placeholder: "nitro-markdown 0.1.0, nitro-ui-renderer 0.3.0, nitro-ui-core 0.3.0, nitro-core 1.0.0-alpha.nightly.137.gd4793c40b8b8"
+      description: Include nitro-markdown, nitro-ui-renderer, nitro-ui-core, nitro-links, nitro-core, and OS/toolchain versions.
+      placeholder: "nitro-markdown 0.2.0, nitro-ui-renderer 0.7.0, nitro-ui-core 0.7.0, nitro-links 0.7.0, nitro-core 1.0.0-alpha.nightly.137.gd4793c40b8b8"
     validations:
       required: true
   - type: textarea
