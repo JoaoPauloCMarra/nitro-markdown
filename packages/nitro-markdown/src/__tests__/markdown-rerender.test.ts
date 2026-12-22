@@ -1,6 +1,6 @@
-import { StrictMode, createElement } from "react";
+import { Activity, StrictMode, createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { createListDataSource } from "nitro-ui-renderer";
+import { ListDataSource } from "nitro-ui-renderer";
 import { Markdown } from "../markdown";
 import type { MarkdownNode } from "../headless";
 import { ImageLoader as ImageLoaderClass } from "nitro-ui-renderer/hybrids";
@@ -130,38 +130,39 @@ describe("Markdown re-render stability", () => {
     expect(source.replaceData).toHaveBeenCalledTimes(1);
   });
 
-  it("never feeds a released List data source after a StrictMode remount", () => {
-    const sources: { released: boolean; replaceData: jest.Mock }[] = [];
-    (createListDataSource as unknown as jest.Mock).mockImplementation(() => {
-      const source = {
-        released: false,
+  it("keeps its List data source usable when Activity hides and shows it", () => {
+    (ListDataSource as unknown as jest.Mock).mockImplementation(() => {
+      let released = false;
+      return {
         replaceData: jest.fn(() => {
-          if (source.released) throw new Error("ListDataSource has been released.");
+          if (released) throw new Error("ListDataSource has been released.");
         }),
         release: jest.fn(() => {
-          source.released = true;
+          released = true;
         }),
       };
-      sources.push(source);
-      return source;
     });
     const sourceAst: MarkdownNode = {
       type: "document",
       children: [{ type: "paragraph", children: [{ type: "text", content: "a" }] }],
     };
+    const render = (mode: "visible" | "hidden") =>
+      createElement(
+        StrictMode,
+        null,
+        createElement(Activity, { mode }, createElement(Markdown, { virtualize: true, sourceAst, children: "a" })),
+      );
 
     let renderer: ReactTestRenderer | undefined;
     act(() => {
-      renderer = create(
-        createElement(StrictMode, null, createElement(Markdown, { virtualize: true, sourceAst, children: "a" })),
-      );
+      renderer = create(render("visible"));
     });
+    act(() => renderer!.update(render("hidden")));
+    act(() => renderer!.update(render("visible")));
 
-    const live = renderer!.root.findByType("List" as never).props.dataSource as (typeof sources)[number];
-    expect(live.released).toBe(false);
-    expect(live.replaceData).toHaveBeenCalled();
+    const source = renderer!.root.findByType("List" as never).props.dataSource as { release: jest.Mock };
+    expect(source.release).not.toHaveBeenCalled();
     act(() => renderer!.unmount());
-    expect(sources.every((source) => source.released)).toBe(true);
   });
 
   it("enforces an empty image host allowlist on initial and updated renders", async () => {

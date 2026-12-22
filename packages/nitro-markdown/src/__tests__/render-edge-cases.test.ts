@@ -269,8 +269,8 @@ describe("extensions", () => {
 
 describe("virtualized documents", () => {
   it("gives the List one row for a details element that spans blocks", async () => {
-    const { createListDataSource } = await import("nitro-ui-renderer");
-    const created = createListDataSource as unknown as { mock: { results: { value: { replaceData: { mock: { calls: unknown[][] } } } }[] } };
+    const { ListDataSource } = await import("nitro-ui-renderer");
+    const created = ListDataSource as unknown as { mock: { results: { value: { replaceData: { mock: { calls: unknown[][] } } } }[] } };
     const before = created.mock.results.length;
     await render(
       [

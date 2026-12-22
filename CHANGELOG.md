@@ -8,6 +8,22 @@ Releases before `0.1.0` were published as [`react-native-nitro-markdown`](https:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Breaking changes
+
+- The `nitro-ui-core` and `nitro-ui-renderer` peer range is now `>=0.7.0 <0.8.0` (was `>=0.3.0 <0.4.0`). Upgrade the NitroUI SDK packages to 0.7 together and rebuild both native apps. `nitro-core` stays at `1.0.0-alpha.nightly.137.gd4793c40b8b8` and React at `19.3.0`.
+- `nitro-links` `>=0.7.0 <0.8.0` is a new required peer dependency: the built-in link handler uses its `Linking` module, which moved there from `nitro-ui-core`. Add it to the `dependencies` of your app (`bun add nitro-links@0.7`). The NitroUI CLI does not link a native module that is only a peer dependency of another package.
+- `MarkdownViewStyle` no longer has `scaleZ`, because NitroUI 0.6 removed that style prop. Delete it from your styles.
+
+### Changed
+
+- Security fixes now go to `0.2.x` only. `0.1.x` is no longer a supported line in `SECURITY.md`.
+
+### Fixed
+
+- A virtualized `<Markdown>` no longer throws `ListDataSource has been released.` when React `<Activity>` hides it and shows it again, or after Fast Refresh.
+
 ## [0.1.1] - 2026-12-04
 
 Breaking changes: None.
@@ -96,6 +112,7 @@ First release for [NitroUI](https://nitro-ui.com) apps. The md4c parser, AST, he
 - `MarkdownTextView` and `TextBlockView` take `selectable`.
 - Links open through `Linking` from `nitro-ui-core`, with the same URL allowlist (`http:`, `https:`, `mailto:`, `tel:`, `sms:`).
 
-[Unreleased]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JoaoPauloCMarra/nitro-markdown/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JoaoPauloCMarra/nitro-markdown/releases/tag/v0.1.0

@@ -10,7 +10,7 @@ import {
   type FC,
   type ReactNode,
 } from "react";
-import { Linking } from "nitro-ui-core";
+import { Linking } from "nitro-links";
 import { Image as NativeImage, TapGestureRecognizer, View } from "nitro-ui-renderer";
 import { ImageLoader, type Image as LoadedImage } from "nitro-ui-renderer/hybrids";
 import { useMarkdownContext, type LinkPressHandler } from "../MarkdownContext";

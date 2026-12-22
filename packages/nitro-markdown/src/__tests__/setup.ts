@@ -448,7 +448,7 @@ void mock.module("nitro-ui-renderer", () => ({
   TapGestureRecognizer: class {
     onTap: (() => void) | undefined;
   },
-  createListDataSource: jest.fn(() => ({ replaceData: jest.fn(), release: jest.fn() })),
+  ListDataSource: jest.fn(() => ({ replaceData: jest.fn(), release: jest.fn() })),
   registerView: jest.fn((name: string) => name),
   viewPropsSetters: {},
 }));
@@ -460,8 +460,11 @@ void mock.module("nitro-ui-renderer/hybrids", () => ({
 // Tests may set `OS` to render the Android paths.
 const mockPlatform: { OS: "ios" | "android" } = { OS: "ios" };
 
-void mock.module("nitro-ui-core", () => ({
+void mock.module("nitro-links", () => ({
   Linking: { openURL: jest.fn(async () => undefined), canOpenURL: jest.fn(async () => true) },
+}));
+
+void mock.module("nitro-ui-core", () => ({
   Platform: mockPlatform,
 }));
 

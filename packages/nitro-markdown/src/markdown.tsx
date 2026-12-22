@@ -3,10 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactN
 import {
   List,
   View,
-  createListDataSource,
-  type ListDataSource,
+  ListDataSource,
   type ListProps,
-
 } from "nitro-ui-renderer";
 import type { MarkdownNode } from "./headless";
 import type { AlertKind } from "./render/block-model";
@@ -634,21 +632,16 @@ const isSameBlock = (
 
 /** Top-level blocks in a native List; each row renders in its own React root. */
 const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, footnoteNote, options }) => {
-  // The effect that creates a source is the one that releases it, so a remount
-  // (StrictMode, Fast Refresh) never reuses a released source.
-  const [source, setSource] = useState<ListDataSource<BlockItems> | null>(null);
-  useEffect(() => {
-    const created = createListDataSource<BlockItems>({
-      isContentEqualByType: { block: isSameBlock, end: isSameEnd },
-    });
-    setSource(created);
-    return () => created.release();
-  }, []);
+  // Never released: effects can re-run with this state kept (Fast Refresh, Activity),
+  // and a released source throws. The List unsubscribes on unmount, so it is collected.
+  const [source] = useState(
+    () => new ListDataSource<BlockItems>({ isContentEqualByType: { block: isSameBlock, end: isSameEnd } }),
+  );
 
   const followEnd = options?.followEnd ?? false;
   useEffect(() => {
     const rows = blocks.map((node, index) => ({ key: `${node.type}:${index}`, type: "block" as const, data: node }));
-    source?.replaceData(followEnd ? [...rows, END_ROW] : rows);
+    source.replaceData(followEnd ? [...rows, END_ROW] : rows);
   }, [blocks, source, followEnd]);
 
   // A row is a separate React root, so the context must be provided again inside it.
@@ -666,7 +659,6 @@ const VirtualizedBlocks: FC<VirtualizedBlocksProps> = ({ blocks, contextValue, f
     [contextValue, footnoteNote],
   );
 
-  if (!source) return null;
   return (
     <List
       dataSource={source}

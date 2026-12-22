@@ -97,8 +97,8 @@ export const TableRenderer: FC<TableRendererProps> = ({ node, attributes }) => {
       HEADER_GLYPH_SCALE,
     );
   }, [headers, rows, columnCount, cellAttributes.fontSize, cellLayout]);
-  // TODO: Android ScrollView cannot scroll sideways (https://github.com/margelo/nitro-ui/issues/904).
-  // Until a NitroUI release fixes it, Android tables fit their parent and long words may break.
+  // TODO: NitroUI 0.7 scrolls sideways on Android too (https://github.com/margelo/nitro-ui/issues/904).
+  // Until this is tested on a device, Android tables fit their parent and long words may break.
   const scrollsHorizontally = Platform.OS !== "android";
   // A column never shrinks below the configured minimum, nor below its longest word where the table scrolls.
   const columnMinWidths = useMemo(
