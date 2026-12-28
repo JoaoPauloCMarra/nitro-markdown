@@ -12,16 +12,16 @@
   },
   "dependencies": {
     "nitro-markdown": "workspace:*",
-    "nitro-links": "0.7.0",
-    "nitro-ui-core": "0.7.0",
-    "nitro-ui-renderer": "0.7.0",
-    "nitro-ui-navigation": "0.7.0",
-    "nitro-ui-cli": "0.7.0",
+    "nitro-links": "0.8.0",
+    "nitro-ui-core": "0.8.0",
+    "nitro-ui-renderer": "0.8.0",
+    "nitro-ui-navigation": "0.8.0",
+    "nitro-ui-cli": "0.8.0",
     "react": "19.3.0"
   },
   "devDependencies": {
     "@types/react": "19.3.4",
-    "nitro-ui-harness": "0.7.0",
+    "nitro-ui-harness": "0.8.0",
     "typescript": "7.1.2"
   }
 }

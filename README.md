@@ -24,7 +24,7 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 - **Themes, per-node styles and custom block renderers.**
 - **Large documents** render in a native `List`.
 
-> Status: `0.2.x` targets NitroUI `0.7.x`, which is pre-1.0. Expect breaking changes on minor versions.
+> Status: Starting with `0.2.1`, you can use NitroUI `0.7.x` or `0.8.x`. Expect breaking changes on minor versions.
 
 ## Contents
 
@@ -47,22 +47,22 @@ A C++ parser (a vendored [md4c](https://github.com/mity/md4c) fork) builds the A
 ## Install
 
 ```bash
-bun add nitro-markdown nitro-links@0.7
+bun add nitro-markdown nitro-links@0.8
 ```
 
-Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
+For a NitroUI 0.7 app, use `nitro-links@0.7` instead. Keep all NitroUI packages on the same minor version. Then build the native app again (`nitro-ui ios`, `nitro-ui android`), so that the native module links.
 
 NitroUI, `nitro-links`, `nitro-core` and React are peer dependencies. The package uses the copies in your app, so the app keeps one NitroUI runtime.
 
 | Requirement | Version |
 | --- | --- |
-| `nitro-ui-renderer`, `nitro-ui-core` | `0.7.x` |
-| `nitro-links` | `0.7.x` |
+| `nitro-ui-renderer`, `nitro-ui-core` | `0.7.x` or `0.8.x` |
+| `nitro-links` | `0.7.x` or `0.8.x` |
 | `nitro-core` | `1.0.0-alpha.nightly.137.gd4793c40b8b8` |
 | `react` | `19.3.0` |
 | Platforms | iOS and Android. Web is not supported. |
 
-Each NitroUI release depends on one exact `nitro-core` build, and the native code of this package is generated against that build. NitroUI 0.7.0 uses the build in the table. If a later 0.7 release moves to another build, use a release of this package that lists that build.
+Each NitroUI release depends on one exact `nitro-core` build, and the native code of this package is generated against that build. NitroUI 0.7.0 and 0.8.0 use the build in the table. If a later release moves to another build, use a release of this package that lists that build.
 
 ## Quick start
 
@@ -244,7 +244,7 @@ const styles: NodeStyleOverrides = {
 
 - `theme` sets colors, spacing, font sizes, font families and radii. You pass only the keys that you change.
 - `defaultMarkdownTheme` (light) and `darkMarkdownTheme` use one indigo palette. `minimalMarkdownTheme` has no spacing and no surfaces.
-- `styles` sets one node type. Text keys style the text. `layout` (NitroUI Yoga layout) and `style` (background, border color, corner radius) go to the view of the block.
+- `styles` sets one node type. Text keys style the text. `layout` (NitroUI layout) and `style` (background, border color, corner radius) go to the view of the block.
 - `stylingStrategy="minimal"` starts from the minimal theme.
 
 See the [theming guide](docs/theming.md) for every token and the palette.
@@ -329,7 +329,7 @@ The `docs` folder and `llms.txt` are also in the installed package, at `node_mod
 | --- | --- |
 | `import … from "react-native-nitro-markdown"` | `import … from "nitro-markdown"` |
 | React Native `style` props on `styles.*` | Text keys plus `layout` and `style` on `styles.*` (`MarkdownNodeStyle`) |
-| `style` as a React Native `ViewStyle` | `layout` (Yoga) and `style` (view styling) on `<Markdown>` |
+| `style` as a React Native `ViewStyle` | `layout` (NitroUI layout) and `style` (view styling) on `<Markdown>` |
 | `react-native-nitro-markdown/math` (`mathRenderers`) | Removed. Math is built in; set `options={{ math: true }}`. |
 | Exports `Heading`, `Paragraph`, `Link`, `InlineCode`, `List`, `HtmlBlock`, `HtmlInline`, `MathInline`, `MathBlock` | Removed. Use `NodeRenderer`, `TextBlockView`, `CodeBlock`, `ListItem` and the others in the [API reference](docs/api.md#building-blocks-for-custom-renderers). |
 | Inline custom renderers inside paragraphs | Not called. Use `styles`. |

@@ -31,7 +31,7 @@ Apps often render Markdown that they do not trust: LLM output, chat messages, us
 
 - Vendored native code: `cpp/nitromd/` (md4c, MIT). `cpp/nitromd/UPSTREAM.md` records the upstream revision and the local changes. An upstream security fix needs an update of the vendored copy.
 - RaTeX `0.1.16` draws math formulas. The app build downloads it: Swift Package Manager on iOS, Maven Central on Android. The version is exact on both platforms. On Android the build also downloads `kotlinx-serialization-json` 1.8.1.
-- Peer dependencies: `nitro-core` (one exact build), `nitro-ui-core` and `nitro-ui-renderer` (`0.7.x`), `nitro-links` (`0.7.x`), and React `19.3.0`. The app supplies them. See the compatibility table in `README.md`.
+- Peer dependencies: `nitro-core` (one exact build), `nitro-ui-core` and `nitro-ui-renderer` (`0.7.x` or `0.8.x`), `nitro-links` (`0.7.x` or `0.8.x`), and React `19.3.0`. The app supplies them. See the compatibility table in `README.md`.
 
 ## Reporting a vulnerability
 

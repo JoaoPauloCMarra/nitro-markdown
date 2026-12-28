@@ -119,7 +119,7 @@ A style has three parts:
 | Part | Keys | Goes to |
 | --- | --- | --- |
 | Text keys | `color`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`, `lineHeight`, `textAlign`, `textDecorationLine`, `backgroundColor` | The text of the node. An unset key comes from the parent node. |
-| `layout` | NitroUI Yoga layout: margins, padding, sizes | The view of the block. |
+| `layout` | NitroUI layout: margins, padding, sizes | The view of the block. |
 | `style` | NitroUI view style: `background`, `borderColor`, `cornerRadius`, `opacity` | The view of the block. |
 
 Inline node types (`text`, `bold`, `italic`, `strikethrough`, `link`, `code_inline`, `html_inline`, `math_inline`, `highlight`, `insert`, `superscript`, `subscript`, `footnote_reference`) take text keys only, because they draw inside the text of their block.
