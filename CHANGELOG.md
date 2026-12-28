@@ -6,7 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 Releases before `0.1.0` were published as [`react-native-nitro-markdown`](https://github.com/JoaoPauloCMarra/react-native-nitro-markdown/blob/main/CHANGELOG.md). This package continues from `react-native-nitro-markdown` `0.18.0`.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-28
+
+### Breaking changes
+
+- None.
+
+### Added
+
+- Support NitroUI 0.8 alongside 0.7. Keep the NitroUI packages and `nitro-links` on the same minor version and rebuild your app when upgrading.
 
 ## [0.2.0] - 2026-12-21
 
